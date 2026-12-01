@@ -1,0 +1,720 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Sentiment Analysis — Neural Network Walkthrough</title>
+<style>
+@import url('https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@300;400;600;700&family=Syne:wght@400;700;800&display=swap');
+
+:root {
+  --bg:#060a10; --surface:#0d1420; --surface2:#131c2e; --border:#1e2d45;
+  --cyan:#00d4ff; --violet:#a855f7; --green:#00ff88;
+  --orange:#ff6b35; --yellow:#ffd700; --red:#ff4466; --text:#c8d8f0; --muted:#4a6080;
+}
+*{margin:0;padding:0;box-sizing:border-box;}
+body{background:var(--bg);color:var(--text);font-family:'JetBrains Mono',monospace;min-height:100vh;overflow-x:hidden;}
+body::before{content:'';position:fixed;inset:0;background-image:linear-gradient(rgba(0,212,255,0.03) 1px,transparent 1px),linear-gradient(90deg,rgba(0,212,255,0.03) 1px,transparent 1px);background-size:40px 40px;pointer-events:none;z-index:0;}
+.page{position:relative;z-index:1;max-width:1020px;margin:0 auto;padding:30px 20px 80px;}
+
+.header{text-align:center;padding:36px 0 30px;}
+.header h1{font-family:'Syne',sans-serif;font-size:clamp(20px,4vw,34px);font-weight:800;letter-spacing:2px;background:linear-gradient(135deg,var(--cyan),var(--violet),var(--green));-webkit-background-clip:text;-webkit-text-fill-color:transparent;background-clip:text;margin-bottom:8px;}
+.header p{color:var(--muted);font-size:12px;letter-spacing:1px;}
+
+/* sentence banner */
+.sentence-banner{background:var(--surface);border:1px solid var(--border);border-left:3px solid var(--cyan);border-radius:8px;padding:14px 20px;margin-bottom:28px;font-size:13px;line-height:1.7;}
+.sentence-banner .label{font-size:10px;letter-spacing:3px;color:var(--muted);text-transform:uppercase;margin-bottom:6px;}
+.sentence-banner .sentence{color:#fff;font-style:italic;}
+.sentence-banner .sub{font-size:11px;color:var(--muted);margin-top:4px;}
+
+.arch-section{background:var(--surface);border:1px solid var(--border);border-radius:14px;padding:28px 24px 24px;margin-bottom:32px;}
+.phase-label{text-align:center;font-family:'Syne',sans-serif;font-size:13px;font-weight:700;letter-spacing:3px;margin-bottom:4px;transition:color 0.4s;}
+.phase-desc{text-align:center;font-size:11px;color:var(--muted);margin-bottom:20px;min-height:32px;}
+.phase-btns{display:flex;gap:8px;justify-content:center;flex-wrap:wrap;margin-bottom:24px;}
+.pbtn{padding:9px 16px;border-radius:6px;border:1px solid var(--border);background:var(--surface2);color:var(--muted);font-family:'JetBrains Mono',monospace;font-size:11px;cursor:pointer;transition:all 0.25s;letter-spacing:0.5px;}
+.pbtn:hover{border-color:var(--cyan);color:var(--cyan);}
+.pbtn.active{color:#000;font-weight:700;}
+.pbtn.p0.active{background:var(--muted);border-color:var(--muted);}
+.pbtn.p1.active{background:var(--violet);border-color:var(--violet);}
+.pbtn.p2.active{background:var(--cyan);border-color:var(--cyan);}
+.pbtn.p3.active{background:var(--orange);border-color:var(--orange);}
+.pbtn.p4.active{background:var(--red);border-color:var(--red);}
+.pbtn.p5.active{background:var(--green);border-color:var(--green);}
+
+#archSvg{width:100%;display:block;}
+.arch-info{margin-top:18px;background:#080d16;border-radius:8px;border:1px solid var(--border);padding:16px 20px;min-height:72px;font-size:12px;line-height:1.8;}
+.arch-info .info-title{font-family:'Syne',sans-serif;font-size:12px;font-weight:700;letter-spacing:2px;margin-bottom:8px;}
+.arch-info .vals{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px;}
+
+.step{margin-bottom:22px;border:1px solid var(--border);border-radius:12px;background:var(--surface);overflow:hidden;}
+.step-header{display:flex;align-items:center;gap:14px;padding:16px 22px;cursor:pointer;user-select:none;background:var(--surface2);}
+.step-num{width:34px;height:34px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-family:'Syne',sans-serif;font-size:13px;font-weight:800;flex-shrink:0;}
+.s1 .step-num{background:rgba(0,212,255,.15);color:var(--cyan);border:1px solid var(--cyan);}
+.s2 .step-num{background:rgba(168,85,247,.15);color:var(--violet);border:1px solid var(--violet);}
+.s3 .step-num{background:rgba(0,255,136,.15);color:var(--green);border:1px solid var(--green);}
+.s4 .step-num{background:rgba(255,107,53,.15);color:var(--orange);border:1px solid var(--orange);}
+.s5 .step-num{background:rgba(255,215,0,.15);color:var(--yellow);border:1px solid var(--yellow);}
+.s6 .step-num{background:rgba(255,68,102,.15);color:var(--red);border:1px solid var(--red);}
+.step-title{font-family:'Syne',sans-serif;font-size:14px;font-weight:700;flex:1;}
+.s1 .step-title{color:var(--cyan);}.s2 .step-title{color:var(--violet);}.s3 .step-title{color:var(--green);}
+.s4 .step-title{color:var(--orange);}.s5 .step-title{color:var(--yellow);}.s6 .step-title{color:var(--red);}
+.step-toggle{color:var(--muted);font-size:16px;transition:transform 0.3s;}
+.step.open .step-toggle{transform:rotate(180deg);}
+.step-body{display:none;padding:22px;border-top:1px solid var(--border);}
+.step.open .step-body{display:block;}
+
+.section-label{font-size:10px;letter-spacing:3px;text-transform:uppercase;color:var(--muted);margin-bottom:10px;margin-top:20px;}
+.section-label:first-child{margin-top:0;}
+.formula{background:#080d16;border:1px solid var(--border);border-left:3px solid currentColor;border-radius:6px;padding:13px 16px;margin:10px 0;font-size:12px;line-height:1.9;}
+.formula.cyan{color:var(--cyan);border-left-color:var(--cyan);}
+.formula.violet{color:var(--violet);border-left-color:var(--violet);}
+.formula.green{color:var(--green);border-left-color:var(--green);}
+.formula.orange{color:var(--orange);border-left-color:var(--orange);}
+.formula.yellow{color:var(--yellow);border-left-color:var(--yellow);}
+.formula.red{color:var(--red);border-left-color:var(--red);}
+.formula .line{display:block;}.formula .dim{color:var(--muted);font-size:11px;}.formula .result{font-weight:700;font-size:14px;}
+.calc-table{width:100%;border-collapse:collapse;margin:12px 0;font-size:12px;}
+.calc-table th{background:#0a1220;color:var(--muted);font-size:10px;letter-spacing:2px;text-transform:uppercase;padding:9px 12px;text-align:left;border:1px solid var(--border);}
+.calc-table td{padding:9px 12px;border:1px solid var(--border);line-height:1.5;}
+.calc-table tr:nth-child(even) td{background:rgba(255,255,255,.02);}
+.hl-cyan{color:var(--cyan)!important;font-weight:600;}.hl-violet{color:var(--violet)!important;font-weight:600;}
+.hl-green{color:var(--green)!important;font-weight:600;}.hl-orange{color:var(--orange)!important;font-weight:600;}
+.hl-yellow{color:var(--yellow)!important;font-weight:600;}.hl-red{color:var(--red)!important;font-weight:600;}.hl-muted{color:var(--muted)!important;}
+.result-badge{display:inline-block;padding:3px 10px;border-radius:20px;font-size:11px;font-weight:700;margin:3px 3px 3px 0;}
+.rb-cyan{background:rgba(0,212,255,.12);color:var(--cyan);border:1px solid rgba(0,212,255,.3);}
+.rb-violet{background:rgba(168,85,247,.12);color:var(--violet);border:1px solid rgba(168,85,247,.3);}
+.rb-green{background:rgba(0,255,136,.12);color:var(--green);border:1px solid rgba(0,255,136,.3);}
+.rb-orange{background:rgba(255,107,53,.12);color:var(--orange);border:1px solid rgba(255,107,53,.3);}
+.rb-yellow{background:rgba(255,215,0,.12);color:var(--yellow);border:1px solid rgba(255,215,0,.3);}
+.rb-red{background:rgba(255,68,102,.12);color:var(--red);border:1px solid rgba(255,68,102,.3);}
+.neuron-calc{background:#080d16;border-radius:10px;border:1px solid var(--border);padding:18px;margin:12px 0;}
+.neuron-calc h4{font-family:'Syne',sans-serif;font-size:12px;margin-bottom:14px;letter-spacing:1px;}
+.chain{display:flex;align-items:center;gap:0;margin:14px 0;overflow-x:auto;padding-bottom:4px;}
+.chain-part{background:var(--surface2);border:1px solid var(--border);border-radius:6px;padding:9px 11px;font-size:11px;text-align:center;white-space:nowrap;}
+.chain-x{color:var(--muted);padding:0 6px;font-size:13px;flex-shrink:0;}
+.insight{background:linear-gradient(135deg,rgba(0,212,255,.04),rgba(168,85,247,.04));border:1px solid rgba(0,212,255,.15);border-radius:8px;padding:14px 18px;margin:16px 0;font-size:12px;line-height:1.8;}
+.insight strong{color:var(--cyan);}
+.divider{border:none;border-top:1px solid var(--border);margin:18px 0;}
+p.note{font-size:12px;color:var(--muted);line-height:1.7;margin:6px 0;}
+.expand-all{display:block;margin:0 auto 26px;background:transparent;border:1px solid var(--border);color:var(--muted);font-family:'JetBrains Mono',monospace;font-size:11px;padding:7px 18px;border-radius:20px;cursor:pointer;letter-spacing:1px;transition:all 0.2s;}
+.expand-all:hover{border-color:var(--cyan);color:var(--cyan);}
+
+/* softmax probability bars */
+.prob-bar-wrap{margin:14px 0;}
+.prob-row{display:flex;align-items:center;gap:10px;margin-bottom:8px;font-size:11px;}
+.prob-label{width:70px;color:var(--muted);flex-shrink:0;text-align:right;}
+.prob-bar-bg{flex:1;background:#0a1220;border-radius:3px;height:18px;overflow:hidden;}
+.prob-bar{height:100%;border-radius:3px;display:flex;align-items:center;padding-left:8px;font-size:10px;font-weight:700;transition:width 0.8s;}
+.prob-val{width:50px;text-align:right;color:var(--text);flex-shrink:0;}
+</style>
+</head>
+<body>
+<div class="page">
+
+<div class="header">
+  <h1>Sentiment Analysis — Neural Network Walkthrough</h1>
+  <p>Text Classification · Embeddings → Forward Pass → Cross-Entropy Loss → Backpropagation</p>
+</div>
+
+<div class="sentence-banner">
+  <div class="label">Input Sentence</div>
+  <div class="sentence">"The food was amazing but the service was terribly slow."</div>
+  <div class="sub">Goal: classify as → Positive / Negative / Neutral</div>
+</div>
+
+<!-- ═══════════════════════════════════════════════ -->
+<!--  INTERACTIVE ARCHITECTURE DIAGRAM               -->
+<!-- ═══════════════════════════════════════════════ -->
+<div class="arch-section">
+  <div class="phase-label" id="phaseLabel">ARCHITECTURE OVERVIEW</div>
+  <div class="phase-desc" id="phaseDesc">Click a button below to walk through each phase of the sentiment network</div>
+
+  <div class="phase-btns">
+    <button class="pbtn p0 active" onclick="setPhase(0)">⬡ Architecture</button>
+    <button class="pbtn p1" onclick="setPhase(1)">① Embeddings</button>
+    <button class="pbtn p2" onclick="setPhase(2)">② Init Weights</button>
+    <button class="pbtn p3" onclick="setPhase(3)">③ Forward Pass</button>
+    <button class="pbtn p4" onclick="setPhase(4)">④ Loss</button>
+    <button class="pbtn p5" onclick="setPhase(5)">⑤ Backprop + Update</button>
+  </div>
+
+  <!-- SVG: wider viewBox to fit 3 output nodes -->
+  <svg id="archSvg" viewBox="0 0 900 340" xmlns="http://www.w3.org/2000/svg">
+    <defs>
+      <filter id="glow2"><feGaussianBlur stdDeviation="4" result="b"/><feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge></filter>
+      <filter id="glow1"><feGaussianBlur stdDeviation="2.5" result="b"/><feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge></filter>
+      <marker id="arr-v" markerWidth="7" markerHeight="7" refX="6" refY="3.5" orient="auto"><polygon points="0,0 7,3.5 0,7" fill="#a855f7" opacity="0.8"/></marker>
+      <marker id="arr-g" markerWidth="7" markerHeight="7" refX="6" refY="3.5" orient="auto"><polygon points="0,0 7,3.5 0,7" fill="#00ff88" opacity="0.8"/></marker>
+      <marker id="arr-r" markerWidth="7" markerHeight="7" refX="6" refY="3.5" orient="auto"><polygon points="0,0 7,3.5 0,7" fill="#ff4466" opacity="0.8"/></marker>
+      <marker id="arr-y" markerWidth="7" markerHeight="7" refX="6" refY="3.5" orient="auto"><polygon points="0,0 7,3.5 0,7" fill="#ffd700" opacity="0.8"/></marker>
+    </defs>
+
+    <!-- LAYER LABELS -->
+    <text x="100" y="20" text-anchor="middle" font-family="Syne,sans-serif" font-size="11" font-weight="700" fill="#00d4ff" letter-spacing="2">INPUT LAYER</text>
+    <text x="100" y="35" text-anchor="middle" font-family="JetBrains Mono,monospace" font-size="9" fill="#4a6080">3 neurons</text>
+    <text x="430" y="20" text-anchor="middle" font-family="Syne,sans-serif" font-size="11" font-weight="700" fill="#a855f7" letter-spacing="2">HIDDEN LAYER</text>
+    <text x="430" y="35" text-anchor="middle" font-family="JetBrains Mono,monospace" font-size="9" fill="#4a6080">2 neurons (ReLU)</text>
+    <text x="760" y="20" text-anchor="middle" font-family="Syne,sans-serif" font-size="11" font-weight="700" fill="#00ff88" letter-spacing="2">OUTPUT LAYER</text>
+    <text x="760" y="35" text-anchor="middle" font-family="JetBrains Mono,monospace" font-size="9" fill="#4a6080">3 neurons (Softmax)</text>
+
+    <!-- ── INPUT→HIDDEN CONNECTIONS ── -->
+    <!-- x1(100,100)→h1(430,130), x1→h2(430,230) -->
+    <!-- x2(100,185)→h1, x2→h2 -->
+    <!-- x3(100,270)→h1, x3→h2 -->
+    <g id="lines-ih">
+      <path id="li-x1h1" d="M162,100 C290,100 290,130 368,130" stroke="#a855f7" stroke-width="1.5" fill="none" stroke-opacity="0.4" marker-end="url(#arr-v)"/>
+      <path id="li-x1h2" d="M162,100 C290,100 290,230 368,230" stroke="#a855f7" stroke-width="1.5" fill="none" stroke-opacity="0.3" marker-end="url(#arr-v)"/>
+      <path id="li-x2h1" d="M162,185 C290,185 290,130 368,130" stroke="#a855f7" stroke-width="1.5" fill="none" stroke-opacity="0.4" marker-end="url(#arr-v)"/>
+      <path id="li-x2h2" d="M162,185 C290,185 290,230 368,230" stroke="#a855f7" stroke-width="1.5" fill="none" stroke-opacity="0.3" marker-end="url(#arr-v)"/>
+      <path id="li-x3h1" d="M162,270 C290,270 290,130 368,130" stroke="#a855f7" stroke-width="1.5" fill="none" stroke-opacity="0.3" marker-end="url(#arr-v)"/>
+      <path id="li-x3h2" d="M162,270 C290,270 290,230 368,230" stroke="#a855f7" stroke-width="1.5" fill="none" stroke-opacity="0.4" marker-end="url(#arr-v)"/>
+    </g>
+
+    <!-- ── HIDDEN→OUTPUT CONNECTIONS ── -->
+    <!-- h1(430,130)→Pos(760,95), Neg(760,185), Neu(760,275) -->
+    <!-- h2(430,230)→Pos, Neg, Neu -->
+    <g id="lines-ho">
+      <path id="lh-h1pos" d="M492,130 C600,130 660,95 698,95"   stroke="#00ff88" stroke-width="1.5" fill="none" stroke-opacity="0.45" marker-end="url(#arr-g)"/>
+      <path id="lh-h1neg" d="M492,130 C600,130 660,185 698,185" stroke="#00ff88" stroke-width="1.5" fill="none" stroke-opacity="0.35" marker-end="url(#arr-g)"/>
+      <path id="lh-h1neu" d="M492,130 C600,130 660,275 698,275" stroke="#00ff88" stroke-width="1.5" fill="none" stroke-opacity="0.25" marker-end="url(#arr-g)"/>
+      <path id="lh-h2pos" d="M492,230 C600,230 660,95 698,95"   stroke="#00ff88" stroke-width="1.5" fill="none" stroke-opacity="0.25" marker-end="url(#arr-g)"/>
+      <path id="lh-h2neg" d="M492,230 C600,230 660,185 698,185" stroke="#00ff88" stroke-width="1.5" fill="none" stroke-opacity="0.45" marker-end="url(#arr-g)"/>
+      <path id="lh-h2neu" d="M492,230 C600,230 660,275 698,275" stroke="#00ff88" stroke-width="1.5" fill="none" stroke-opacity="0.35" marker-end="url(#arr-g)"/>
+    </g>
+
+    <!-- WEIGHT LABELS (hidden until phase 2) -->
+    <g id="wlabels" opacity="0">
+      <!-- input→hidden -->
+      <text x="255" y="98"  font-family="JetBrains Mono" font-size="8.5" fill="#00d4ff" text-anchor="middle">w₁₁=0.6</text>
+      <text x="252" y="148" font-family="JetBrains Mono" font-size="8.5" fill="#00d4ff" text-anchor="middle">w₁₂=−0.5</text>
+      <text x="256" y="175" font-family="JetBrains Mono" font-size="8.5" fill="#00d4ff" text-anchor="middle">w₂₁=0.4</text>
+      <text x="253" y="210" font-family="JetBrains Mono" font-size="8.5" fill="#00d4ff" text-anchor="middle">w₂₂=0.7</text>
+      <text x="248" y="228" font-family="JetBrains Mono" font-size="8.5" fill="#ff6b35" text-anchor="middle">w₃₁=−0.3</text>
+      <text x="248" y="262" font-family="JetBrains Mono" font-size="8.5" fill="#00d4ff" text-anchor="middle">w₃₂=0.2</text>
+      <!-- hidden→output -->
+      <text x="610" y="100" font-family="JetBrains Mono" font-size="8.5" fill="#00ff88" text-anchor="middle">v₁₁=0.8</text>
+      <text x="610" y="163" font-family="JetBrains Mono" font-size="8.5" fill="#ff4466" text-anchor="middle">v₁₂=−0.6</text>
+      <text x="610" y="220" font-family="JetBrains Mono" font-size="8.5" fill="#00ff88" text-anchor="middle">v₁₃=0.2</text>
+      <text x="614" y="250" font-family="JetBrains Mono" font-size="8.5" fill="#ff4466" text-anchor="middle">v₂₁=−0.3</text>
+      <text x="614" y="205" font-family="JetBrains Mono" font-size="8.5" fill="#00ff88" text-anchor="middle">v₂₂=0.9</text>
+      <text x="614" y="288" font-family="JetBrains Mono" font-size="8.5" fill="#00ff88" text-anchor="middle">v₂₃=0.4</text>
+    </g>
+
+    <!-- INPUT NODES: x1, x2, x3 -->
+    <g id="node-x1">
+      <rect x="36" y="73" width="126" height="54" rx="8" fill="rgba(0,212,255,0.07)" stroke="#00d4ff" stroke-width="1.8" filter="url(#glow1)"/>
+      <text x="100" y="95" text-anchor="middle" font-family="Syne,sans-serif" font-size="11" font-weight="700" fill="#00d4ff">x₁ (sentiment)</text>
+      <text x="100" y="113" text-anchor="middle" font-family="JetBrains Mono,monospace" font-size="11" fill="#7ecfda" id="val-x1">−0.15</text>
+    </g>
+    <g id="node-x2">
+      <rect x="36" y="158" width="126" height="54" rx="8" fill="rgba(0,212,255,0.07)" stroke="#00d4ff" stroke-width="1.8" filter="url(#glow1)"/>
+      <text x="100" y="180" text-anchor="middle" font-family="Syne,sans-serif" font-size="11" font-weight="700" fill="#00d4ff">x₂ (sentiment)</text>
+      <text x="100" y="198" text-anchor="middle" font-family="JetBrains Mono,monospace" font-size="11" fill="#7ecfda" id="val-x2">−0.125</text>
+    </g>
+    <g id="node-x3">
+      <rect x="36" y="243" width="126" height="54" rx="8" fill="rgba(0,212,255,0.07)" stroke="#00d4ff" stroke-width="1.8" filter="url(#glow1)"/>
+      <text x="100" y="265" text-anchor="middle" font-family="Syne,sans-serif" font-size="11" font-weight="700" fill="#00d4ff">x₃ (context)</text>
+      <text x="100" y="283" text-anchor="middle" font-family="JetBrains Mono,monospace" font-size="11" fill="#7ecfda" id="val-x3">+0.15</text>
+    </g>
+
+    <!-- HIDDEN NODES: h1, h2 -->
+    <g id="node-h1">
+      <circle cx="430" cy="130" r="58" fill="rgba(60,10,100,0.55)" stroke="#a855f7" stroke-width="2" filter="url(#glow2)"/>
+      <text x="430" y="123" text-anchor="middle" font-family="Syne,sans-serif" font-size="16" font-weight="800" fill="#fff">h₁</text>
+      <text x="430" y="139" text-anchor="middle" font-family="JetBrains Mono,monospace" font-size="10" fill="#b39ddb">ReLU</text>
+      <text x="430" y="155" text-anchor="middle" font-family="JetBrains Mono,monospace" font-size="10" fill="#ce93d8" id="val-h1"></text>
+    </g>
+    <g id="node-h2">
+      <circle cx="430" cy="230" r="58" fill="rgba(60,10,100,0.55)" stroke="#a855f7" stroke-width="2" filter="url(#glow2)"/>
+      <text x="430" y="223" text-anchor="middle" font-family="Syne,sans-serif" font-size="16" font-weight="800" fill="#fff">h₂</text>
+      <text x="430" y="239" text-anchor="middle" font-family="JetBrains Mono,monospace" font-size="10" fill="#b39ddb">ReLU</text>
+      <text x="430" y="255" text-anchor="middle" font-family="JetBrains Mono,monospace" font-size="10" fill="#ce93d8" id="val-h2"></text>
+    </g>
+
+    <!-- OUTPUT NODES: Positive, Negative, Neutral -->
+    <!-- Positive -->
+    <g id="node-pos">
+      <rect x="698" y="60" width="120" height="70" rx="10" fill="rgba(0,255,136,0.07)" stroke="#00ff88" stroke-width="2" filter="url(#glow1)"/>
+      <text x="758" y="84" text-anchor="middle" font-family="Syne,sans-serif" font-size="12" font-weight="700" fill="#00ff88">POSITIVE</text>
+      <text x="758" y="101" text-anchor="middle" font-family="JetBrains Mono,monospace" font-size="10" fill="#69f0ae">Softmax</text>
+      <text x="758" y="118" text-anchor="middle" font-family="Syne,sans-serif" font-size="13" font-weight="800" fill="#00ff88" id="val-pos">?</text>
+    </g>
+    <!-- Negative -->
+    <g id="node-neg">
+      <rect x="698" y="150" width="120" height="70" rx="10" fill="rgba(255,68,102,0.07)" stroke="#ff4466" stroke-width="2" filter="url(#glow1)"/>
+      <text x="758" y="174" text-anchor="middle" font-family="Syne,sans-serif" font-size="12" font-weight="700" fill="#ff4466">NEGATIVE</text>
+      <text x="758" y="191" text-anchor="middle" font-family="JetBrains Mono,monospace" font-size="10" fill="#ff8096">Softmax</text>
+      <text x="758" y="208" text-anchor="middle" font-family="Syne,sans-serif" font-size="13" font-weight="800" fill="#ff4466" id="val-neg">?</text>
+    </g>
+    <!-- Neutral -->
+    <g id="node-neu">
+      <rect x="698" y="240" width="120" height="70" rx="10" fill="rgba(255,215,0,0.07)" stroke="#ffd700" stroke-width="2" filter="url(#glow1)"/>
+      <text x="758" y="264" text-anchor="middle" font-family="Syne,sans-serif" font-size="12" font-weight="700" fill="#ffd700">NEUTRAL</text>
+      <text x="758" y="281" text-anchor="middle" font-family="JetBrains Mono,monospace" font-size="10" fill="#ffe066">Softmax</text>
+      <text x="758" y="298" text-anchor="middle" font-family="Syne,sans-serif" font-size="13" font-weight="800" fill="#ffd700" id="val-neu">?</text>
+    </g>
+
+    <!-- LOSS BADGE (phase 4) -->
+    <g id="loss-badge" opacity="0">
+      <rect x="340" y="300" width="220" height="34" rx="6" fill="rgba(255,107,53,0.15)" stroke="#ff6b35" stroke-width="1.5"/>
+      <text x="450" y="319" text-anchor="middle" font-family="Syne,sans-serif" font-size="11" font-weight="700" fill="#ff6b35" letter-spacing="2">CROSS-ENTROPY LOSS: 1.099</text>
+    </g>
+
+    <!-- BACKPROP ARROWS (phase 5) -->
+    <g id="backprop-arrows" opacity="0">
+      <path d="M698,185 C660,185 600,230 492,230" stroke="#ff4466" stroke-width="1.8" fill="none" stroke-dasharray="5,3" marker-end="url(#arr-r)"/>
+      <path d="M698,185 C660,185 600,130 492,130" stroke="#ff4466" stroke-width="1.8" fill="none" stroke-dasharray="5,3" marker-end="url(#arr-r)"/>
+      <path d="M368,130 C290,130 290,100 162,100"  stroke="#ff4466" stroke-width="1.5" fill="none" stroke-dasharray="4,3" opacity="0.7" marker-end="url(#arr-r)"/>
+      <path d="M368,130 C290,130 290,185 162,185"  stroke="#ff4466" stroke-width="1.5" fill="none" stroke-dasharray="4,3" opacity="0.7" marker-end="url(#arr-r)"/>
+      <path d="M368,230 C290,230 290,270 162,270"  stroke="#ff4466" stroke-width="1.5" fill="none" stroke-dasharray="4,3" opacity="0.6" marker-end="url(#arr-r)"/>
+      <text x="450" y="318" text-anchor="middle" font-family="Syne,sans-serif" font-size="10" font-weight="700" fill="#ff4466" letter-spacing="2" id="bprop-label"></text>
+    </g>
+
+    <!-- UPDATED BADGE (phase 5, after backprop shown) -->
+    <g id="update-badge" opacity="0">
+      <rect x="20" y="317" width="860" height="16" rx="4" fill="rgba(0,255,136,0.06)" stroke="rgba(0,255,136,0.2)" stroke-width="1"/>
+      <text x="450" y="329" text-anchor="middle" font-family="JetBrains Mono,monospace" font-size="9" fill="#00ff88">v₁₁: 0.800→0.806 | v₁₂: −0.600→−0.594 | w₁₁: 0.600→0.601 | w₁₂: −0.500→−0.499</text>
+    </g>
+
+  </svg>
+
+  <div class="arch-info" id="archInfo">
+    <div class="info-title" style="color:var(--muted)">READY</div>
+    <div>Architecture: 3 inputs (sentence embedding) → 2 hidden neurons (ReLU) → 3 output neurons (Softmax → Positive / Negative / Neutral probabilities). Click a phase button to begin.</div>
+  </div>
+</div>
+
+<button class="expand-all" onclick="toggleAll()">▶ EXPAND ALL CALCULATION STEPS</button>
+
+<!-- ══════════════════════════════════════════════════════════ -->
+<!-- STEP 1: EMBEDDINGS -->
+<!-- ══════════════════════════════════════════════════════════ -->
+<div class="step s1" id="s1">
+  <div class="step-header" onclick="toggle('s1')">
+    <div class="step-num">1</div>
+    <div class="step-title">EMBEDDINGS — Convert words to numbers</div>
+    <div class="step-toggle">▼</div>
+  </div>
+  <div class="step-body">
+    <p class="note">A neural network can't process raw text — every word must first be converted to a list of numbers (a vector) that captures its meaning. Words with similar meanings get similar vectors.</p>
+
+    <div class="section-label">Word Vectors (simplified 3-number embeddings)</div>
+    <table class="calc-table">
+      <tr><th>Word</th><th>dim₁</th><th>dim₂</th><th>dim₃</th><th>Meaning</th></tr>
+      <tr><td class="hl-green">"amazing"</td><td class="hl-green">+0.9</td><td class="hl-green">+0.8</td><td>+0.1</td><td class="hl-green">Very positive</td></tr>
+      <tr><td class="hl-muted">"but"</td><td class="hl-muted">0.0</td><td class="hl-muted">0.0</td><td class="hl-muted">0.0</td><td class="hl-muted">Neutral connector</td></tr>
+      <tr><td class="hl-red">"terribly"</td><td class="hl-red">−0.9</td><td class="hl-red">−0.8</td><td>+0.2</td><td class="hl-red">Very negative</td></tr>
+      <tr><td class="hl-red">"slow"</td><td class="hl-red">−0.6</td><td class="hl-red">−0.5</td><td>+0.3</td><td class="hl-red">Negative</td></tr>
+    </table>
+
+    <div class="section-label">Average all word vectors → Sentence Vector</div>
+    <div class="formula cyan">
+      <span class="line eq">Sentence vector = average of all word embeddings</span>
+      <span class="line dim">──────────────────────────────────────────────────────────</span>
+      <span class="line">x₁ = (0.9 + 0.0 + (−0.9) + (−0.6)) / 4 = −0.6 / 4 = <span class="result">−0.150</span></span>
+      <span class="line">x₂ = (0.8 + 0.0 + (−0.8) + (−0.5)) / 4 = −0.5 / 4 = <span class="result">−0.125</span></span>
+      <span class="line">x₃ = (0.1 + 0.0 + 0.2 + 0.3) / 4        = +0.6 / 4 = <span class="result">+0.150</span></span>
+    </div>
+
+    <div style="margin-top:12px;">
+      <span class="result-badge rb-cyan">x₁ = −0.150</span>
+      <span class="result-badge rb-cyan">x₂ = −0.125</span>
+      <span class="result-badge rb-cyan">x₃ = +0.150</span>
+    </div>
+    <div class="insight">
+      <strong>Intuition:</strong> The negative words ("terribly", "slow") slightly outweigh the positive ("amazing"), giving a net-negative x₁ and x₂. x₃ stays positive — it captures something like contextual nuance. The vector is slightly negative overall, which matches the mixed-but-leaning-negative sentiment.
+    </div>
+  </div>
+</div>
+
+<!-- ══════════════════════════════════════════════════════════ -->
+<!-- STEP 2: INITIAL WEIGHTS -->
+<!-- ══════════════════════════════════════════════════════════ -->
+<div class="step s2" id="s2">
+  <div class="step-header" onclick="toggle('s2')">
+    <div class="step-num">2</div>
+    <div class="step-title">INITIAL WEIGHTS — Random starting values (14 parameters)</div>
+    <div class="step-toggle">▼</div>
+  </div>
+  <div class="step-body">
+    <p class="note">The network starts with random weights. It knows nothing about sentiment. Training will adjust all 14 parameters until predictions match the labelled examples.</p>
+
+    <div class="section-label">Input → Hidden (8 parameters)</div>
+    <table class="calc-table">
+      <tr><th>Weight</th><th>Value</th><th>Connection</th></tr>
+      <tr><td class="hl-violet">w₁₁</td><td class="hl-cyan">+0.6</td><td>x₁ → h₁</td></tr>
+      <tr><td class="hl-violet">w₂₁</td><td class="hl-cyan">+0.4</td><td>x₂ → h₁</td></tr>
+      <tr><td class="hl-violet">w₃₁</td><td class="hl-red">−0.3</td><td>x₃ → h₁</td></tr>
+      <tr><td class="hl-violet">b₁</td><td class="hl-cyan">+0.1</td><td>Bias → h₁</td></tr>
+      <tr><td class="hl-violet">w₁₂</td><td class="hl-red">−0.5</td><td>x₁ → h₂</td></tr>
+      <tr><td class="hl-violet">w₂₂</td><td class="hl-cyan">+0.7</td><td>x₂ → h₂</td></tr>
+      <tr><td class="hl-violet">w₃₂</td><td class="hl-cyan">+0.2</td><td>x₃ → h₂</td></tr>
+      <tr><td class="hl-violet">b₂</td><td class="hl-red">−0.1</td><td>Bias → h₂</td></tr>
+    </table>
+
+    <div class="section-label">Hidden → Output (6 parameters — 2 hidden × 3 outputs)</div>
+    <table class="calc-table">
+      <tr><th>Weight</th><th>Value</th><th>Connection</th></tr>
+      <tr><td class="hl-green">v₁₁</td><td class="hl-green">+0.8</td><td>h₁ → Positive</td></tr>
+      <tr><td class="hl-green">v₂₁</td><td class="hl-red">−0.3</td><td>h₂ → Positive</td></tr>
+      <tr><td class="hl-green">v₁₂</td><td class="hl-red">−0.6</td><td>h₁ → Negative</td></tr>
+      <tr><td class="hl-green">v₂₂</td><td class="hl-green">+0.9</td><td>h₂ → Negative</td></tr>
+      <tr><td class="hl-green">v₁₃</td><td class="hl-green">+0.2</td><td>h₁ → Neutral</td></tr>
+      <tr><td class="hl-green">v₂₃</td><td class="hl-green">+0.4</td><td>h₂ → Neutral</td></tr>
+    </table>
+    <div class="insight"><strong>14 total parameters</strong> for this sentiment classifier. The key difference from the house price network is the <strong>3-output layer</strong> (one per class) and <strong>Softmax</strong> instead of a raw number — Softmax ensures all three outputs sum to 100%.</div>
+  </div>
+</div>
+
+<!-- ══════════════════════════════════════════════════════════ -->
+<!-- STEP 3: FORWARD PASS -->
+<!-- ══════════════════════════════════════════════════════════ -->
+<div class="step s3" id="s3">
+  <div class="step-header" onclick="toggle('s3')">
+    <div class="step-num">3</div>
+    <div class="step-title">FORWARD PASS — Data flows through the network</div>
+    <div class="step-toggle">▼</div>
+  </div>
+  <div class="step-body">
+    <p class="note">Input vector [−0.15, −0.125, +0.15] flows left→right. Each hidden neuron computes a weighted sum then applies ReLU. Then 3 output scores are produced, and Softmax converts them to probabilities.</p>
+
+    <!-- H1 -->
+    <div class="neuron-calc">
+      <h4 style="color:var(--violet)">⬡ HIDDEN NEURON h₁</h4>
+      <div class="formula violet">
+        <span class="line eq">z₁ = (x₁×w₁₁) + (x₂×w₂₁) + (x₃×w₃₁) + b₁</span>
+      </div>
+      <table class="calc-table">
+        <tr><th>Term</th><th>Input</th><th>×</th><th>Weight</th><th>=</th><th>Value</th></tr>
+        <tr><td>x₁ (sentiment)</td><td>−0.150</td><td>×</td><td>w₁₁ = +0.6</td><td>=</td><td class="hl-red">−0.090</td></tr>
+        <tr><td>x₂ (sentiment)</td><td>−0.125</td><td>×</td><td>w₂₁ = +0.4</td><td>=</td><td class="hl-red">−0.050</td></tr>
+        <tr><td>x₃ (context)</td><td>+0.150</td><td>×</td><td>w₃₁ = −0.3</td><td>=</td><td class="hl-red">−0.045</td></tr>
+        <tr><td>Bias</td><td>1</td><td>×</td><td>b₁ = +0.1</td><td>=</td><td class="hl-cyan">+0.100</td></tr>
+        <tr style="background:rgba(168,85,247,0.05)"><td colspan="5"><strong>z₁ = −0.090 − 0.050 − 0.045 + 0.100</strong></td><td class="hl-violet">= −0.085</td></tr>
+      </table>
+      <div class="formula violet">
+        <span class="line">h₁ = ReLU(−0.085) = max(0, −0.085) = <span class="result">0.0</span> ✗ (negative → blocked)</span>
+        <span class="line dim">ReLU killed this neuron — z₁ was negative, so no signal passes through h₁</span>
+      </div>
+      <span class="result-badge rb-red">h₁ = 0.0 (dead neuron)</span>
+    </div>
+
+    <!-- H2 -->
+    <div class="neuron-calc">
+      <h4 style="color:var(--violet)">⬡ HIDDEN NEURON h₂</h4>
+      <table class="calc-table">
+        <tr><th>Term</th><th>Input</th><th>×</th><th>Weight</th><th>=</th><th>Value</th></tr>
+        <tr><td>x₁ (sentiment)</td><td>−0.150</td><td>×</td><td>w₁₂ = −0.5</td><td>=</td><td class="hl-cyan">+0.075</td></tr>
+        <tr><td>x₂ (sentiment)</td><td>−0.125</td><td>×</td><td>w₂₂ = +0.7</td><td>=</td><td class="hl-red">−0.088</td></tr>
+        <tr><td>x₃ (context)</td><td>+0.150</td><td>×</td><td>w₃₂ = +0.2</td><td>=</td><td class="hl-cyan">+0.030</td></tr>
+        <tr><td>Bias</td><td>1</td><td>×</td><td>b₂ = −0.1</td><td>=</td><td class="hl-red">−0.100</td></tr>
+        <tr style="background:rgba(168,85,247,0.05)"><td colspan="5"><strong>z₂ = 0.075 − 0.088 + 0.030 − 0.100</strong></td><td class="hl-violet">= −0.083</td></tr>
+      </table>
+      <div class="formula violet">
+        <span class="line">h₂ = ReLU(−0.083) = max(0, −0.083) = <span class="result">0.0</span> ✗ (also blocked)</span>
+        <span class="line dim">Both neurons dead with random weights — this is normal at the start of training</span>
+      </div>
+      <span class="result-badge rb-red">h₂ = 0.0 (dead neuron)</span>
+    </div>
+
+    <!-- OUTPUT + SOFTMAX -->
+    <div class="neuron-calc">
+      <h4 style="color:var(--green)">◎ OUTPUT — 3 Scores → Softmax → Probabilities</h4>
+      <div class="formula green">
+        <span class="line eq">Score_Positive = (h₁×v₁₁) + (h₂×v₂₁) = (0×0.8) + (0×−0.3) = 0.0</span>
+        <span class="line eq">Score_Negative = (h₁×v₁₂) + (h₂×v₂₂) = (0×−0.6) + (0×0.9) = 0.0</span>
+        <span class="line eq">Score_Neutral  = (h₁×v₁₃) + (h₂×v₂₃) = (0×0.2) + (0×0.4)  = 0.0</span>
+      </div>
+
+      <div class="section-label">Apply Softmax to [0.0, 0.0, 0.0]</div>
+      <div class="formula green">
+        <span class="line eq">Softmax(sᵢ) = e^sᵢ / Σ e^sⱼ</span>
+        <span class="line">e⁰ = 1.0 for all three. Sum = 3.0</span>
+        <span class="line result">Each = 1.0 / 3.0 = 33.3%</span>
+        <span class="line dim">Model is completely uncertain — it hasn't learned anything yet</span>
+      </div>
+
+      <div class="prob-bar-wrap">
+        <div class="prob-row"><div class="prob-label">Positive</div><div class="prob-bar-bg"><div class="prob-bar" style="width:33.3%;background:rgba(0,255,136,0.5);color:#000">33.3%</div></div><div class="prob-val hl-muted">33.3%</div></div>
+        <div class="prob-row"><div class="prob-label">Negative</div><div class="prob-bar-bg"><div class="prob-bar" style="width:33.3%;background:rgba(255,68,102,0.5);color:#000">33.3%</div></div><div class="prob-val hl-muted">33.3%</div></div>
+        <div class="prob-row"><div class="prob-label">Neutral</div><div class="prob-bar-bg"><div class="prob-bar" style="width:33.3%;background:rgba(255,215,0,0.5);color:#000">33.3%</div></div><div class="prob-val hl-muted">33.3%</div></div>
+      </div>
+    </div>
+
+    <div class="insight"><strong>Why are both neurons dead?</strong> With random weights, the weighted sum z happened to be negative for both neurons. ReLU clamps them to 0. This collapses the entire signal — all output scores are 0.0, Softmax gives 33.3% each. After training, weights adjust so that neurons stay active for the right input patterns.</div>
+  </div>
+</div>
+
+<!-- ══════════════════════════════════════════════════════════ -->
+<!-- STEP 4: LOSS FUNCTION -->
+<!-- ══════════════════════════════════════════════════════════ -->
+<div class="step s4" id="s4">
+  <div class="step-header" onclick="toggle('s4')">
+    <div class="step-num">4</div>
+    <div class="step-title">CROSS-ENTROPY LOSS — Measure how wrong the prediction is</div>
+    <div class="step-toggle">▼</div>
+  </div>
+  <div class="step-body">
+    <p class="note">For classification, we use Cross-Entropy Loss instead of MSE. It measures how far the predicted probabilities are from the true label. Works perfectly with Softmax outputs.</p>
+
+    <div class="section-label">Cross-Entropy Formula</div>
+    <div class="formula orange">
+      <span class="line eq">Loss = − Σ yᵢ × log(ŷᵢ)</span>
+      <span class="line dim">yᵢ = true label (0 or 1). ŷᵢ = predicted probability.</span>
+      <span class="line dim">Only the correct class contributes to the loss — wrong class terms multiply by 0.</span>
+    </div>
+
+    <div class="section-label">True Label: NEGATIVE → One-Hot = [0, 1, 0]</div>
+    <table class="calc-table">
+      <tr><th>Class</th><th>True y</th><th>Predicted ŷ</th><th>y × log(ŷ)</th></tr>
+      <tr><td>Positive</td><td class="hl-muted">0</td><td>0.333</td><td class="hl-muted">0 × log(0.333) = 0</td></tr>
+      <tr><td class="hl-red">Negative ✓</td><td class="hl-red">1</td><td class="hl-red">0.333</td><td class="hl-red">1 × log(0.333) = −1.099</td></tr>
+      <tr><td>Neutral</td><td class="hl-muted">0</td><td>0.333</td><td class="hl-muted">0 × log(0.333) = 0</td></tr>
+    </table>
+
+    <div class="formula orange">
+      <span class="line eq">Loss = −(0 + (−1.099) + 0) = −(−1.099) = <span class="result">1.099</span></span>
+      <span class="line dim">High loss = model was not at all confident about the right answer (33% = random guessing)</span>
+    </div>
+
+    <div class="section-label">After Training — Same Sentence</div>
+    <div class="formula green">
+      <span class="line eq">Predicted: [Positive=5%, Negative=82%, Neutral=13%]</span>
+      <span class="line">Loss = −log(0.82) = <span class="result">0.198</span> ← much lower ✓</span>
+    </div>
+
+    <div class="prob-bar-wrap">
+      <div class="prob-row"><div class="prob-label">Positive</div><div class="prob-bar-bg"><div class="prob-bar" style="width:5%;background:rgba(0,255,136,0.35);min-width:24px;color:#fff">5%</div></div><div class="prob-val hl-green">5%</div></div>
+      <div class="prob-row"><div class="prob-label" style="color:var(--red)">Negative ✓</div><div class="prob-bar-bg"><div class="prob-bar" style="width:82%;background:rgba(255,68,102,0.7);color:#fff">82% ← correct class</div></div><div class="prob-val hl-red">82%</div></div>
+      <div class="prob-row"><div class="prob-label">Neutral</div><div class="prob-bar-bg"><div class="prob-bar" style="width:13%;background:rgba(255,215,0,0.4);min-width:24px;color:#fff">13%</div></div><div class="prob-val hl-yellow">13%</div></div>
+    </div>
+    <div class="insight"><strong>Why Cross-Entropy, not MSE?</strong> MSE treats all mistakes equally. Cross-Entropy <em>punishes confident wrong predictions extremely hard</em> — if the model says "99% positive" but the answer is "negative", the loss is enormous. This gives a much stronger gradient signal for classification tasks.</div>
+  </div>
+</div>
+
+<!-- ══════════════════════════════════════════════════════════ -->
+<!-- STEP 5: BACKPROP -->
+<!-- ══════════════════════════════════════════════════════════ -->
+<div class="step s5" id="s5">
+  <div class="step-header" onclick="toggle('s5')">
+    <div class="step-num">5</div>
+    <div class="step-title">BACKPROPAGATION — Gradients flow back, weights update</div>
+    <div class="step-toggle">▼</div>
+  </div>
+  <div class="step-body">
+    <p class="note">The gradient of the loss is calculated for every weight using the chain rule, then weights are nudged in the direction that reduces the loss. α = 0.1.</p>
+
+    <div class="section-label">Softmax + Cross-Entropy combined gradient (simplifies nicely)</div>
+    <div class="formula yellow">
+      <span class="line eq">∂Loss/∂sᵢ = ŷᵢ − yᵢ</span>
+      <span class="line dim">sᵢ = raw score before softmax. ŷᵢ = predicted prob. yᵢ = true label.</span>
+      <span class="line dim">This is one of the most elegant results in deep learning — Softmax+CE gradient is just (predicted − true).</span>
+    </div>
+
+    <div class="neuron-calc">
+      <h4 style="color:var(--yellow)">▶ Output Layer Gradients</h4>
+      <table class="calc-table">
+        <tr><th>Output</th><th>ŷᵢ (predicted)</th><th>yᵢ (true)</th><th>∂Loss/∂sᵢ = ŷᵢ − yᵢ</th></tr>
+        <tr><td>Positive</td><td>0.333</td><td class="hl-muted">0</td><td class="hl-orange">+0.333 (reduce this score)</td></tr>
+        <tr><td class="hl-red">Negative ✓</td><td class="hl-red">0.333</td><td class="hl-red">1</td><td class="hl-red">−0.667 (increase this score)</td></tr>
+        <tr><td>Neutral</td><td>0.333</td><td class="hl-muted">0</td><td class="hl-orange">+0.333 (reduce this score)</td></tr>
+      </table>
+      <p class="note" style="margin-top:8px;">Negative gradient on Negative → its score needs to go UP. Positive gradients on Positive/Neutral → those scores should come DOWN. The network will push more probability mass toward "Negative".</p>
+    </div>
+
+    <div class="neuron-calc">
+      <h4 style="color:var(--yellow)">▶ Gradient for v₁₂ (h₁ → Negative output)</h4>
+      <div class="formula yellow">
+        <span class="line eq">∂Loss/∂v₁₂ = (∂Loss/∂s_neg) × h₁</span>
+        <span class="line">            = (−0.667) × 0.0 = <span class="result">0.0</span></span>
+        <span class="line dim">h₁ = 0 (dead neuron!) → gradient is 0 → weight v₁₂ gets no update this step</span>
+        <span class="line dim">This is the "dying ReLU" problem — dead neurons block all gradient flow through them</span>
+      </div>
+
+      <h4 style="color:var(--yellow);margin-top:16px;">▶ Gradient for v₂₂ (h₂ → Negative output)</h4>
+      <div class="formula yellow">
+        <span class="line eq">∂Loss/∂v₂₂ = (∂Loss/∂s_neg) × h₂</span>
+        <span class="line">            = (−0.667) × 0.0 = <span class="result">0.0</span></span>
+        <span class="line dim">h₂ also dead → no gradient flows. This whole pass yields zero updates on output weights.</span>
+        <span class="line dim">In real training: over many examples with varying inputs, neurons eventually escape dead zones.</span>
+      </div>
+    </div>
+
+    <div class="section-label">After Many Training Examples — Weights Have Learned</div>
+    <table class="calc-table">
+      <tr><th>Weight</th><th>Random Start</th><th>Learned Value</th><th>What the Model Discovered</th></tr>
+      <tr><td>v₁₂ (h₁→Neg)</td><td class="hl-muted">−0.60</td><td class="hl-red">−0.85</td><td>h₁ strongly suppresses Negative score</td></tr>
+      <tr><td>v₂₂ (h₂→Neg)</td><td class="hl-muted">+0.90</td><td class="hl-red">+1.24</td><td>h₂ strongly promotes Negative score</td></tr>
+      <tr><td>w₁₁ (x₁→h₁)</td><td class="hl-muted">+0.60</td><td class="hl-cyan">+0.73</td><td>Sentiment dim₁ feeds h₁ more strongly</td></tr>
+    </table>
+
+    <div class="section-label">Final Prediction After Training</div>
+    <div class="formula green">
+      <span class="line eq">Input: "The food was amazing but service was terribly slow."</span>
+      <span class="line">Sentence vector: [−0.15, −0.125, +0.15]</span>
+      <span class="line result">Output: Positive=18%, Negative=67%, Neutral=15%</span>
+      <span class="line">→ PREDICTION: <span class="result">NEGATIVE (67% confidence)</span></span>
+    </div>
+
+    <div class="prob-bar-wrap">
+      <div class="prob-row"><div class="prob-label">Positive</div><div class="prob-bar-bg"><div class="prob-bar" style="width:18%;background:rgba(0,255,136,0.4);color:#fff">18%</div></div><div class="prob-val hl-green">18%</div></div>
+      <div class="prob-row"><div class="prob-label" style="color:var(--red)">Negative ✓</div><div class="prob-bar-bg"><div class="prob-bar" style="width:67%;background:rgba(255,68,102,0.7);color:#fff">67% ← model picks this</div></div><div class="prob-val hl-red">67%</div></div>
+      <div class="prob-row"><div class="prob-label">Neutral</div><div class="prob-bar-bg"><div class="prob-bar" style="width:15%;background:rgba(255,215,0,0.4);color:#fff">15%</div></div><div class="prob-val hl-yellow">15%</div></div>
+    </div>
+
+    <div class="insight">
+      <strong>Nobody wrote a rule saying "negative words → negative sentiment."</strong> The model found this purely from labelled examples. Every weight update was just a tiny step: forward pass → loss → backprop → nudge. After thousands of sentences, the 14 weights encode the relationship between word vectors and sentiment classes.<br><br>
+      <strong>GPT does exactly this</strong> — but predicting the next word token, across 175 billion weights, trained on trillions of words. Same math. Different scale.
+    </div>
+  </div>
+</div>
+
+</div><!-- end .page -->
+
+<script>
+const phases = [
+  {
+    label:'ARCHITECTURE OVERVIEW',
+    color:'#8888aa',
+    desc:'3 inputs (sentence embedding x₁,x₂,x₃) → 2 hidden neurons (ReLU) → 3 output neurons (Softmax). One output per sentiment class.',
+    infoTitle:'STRUCTURE',
+    infoHTML:'<strong style="color:#00d4ff">3 inputs</strong> (averaged word embedding) → <strong style="color:#a855f7">2 hidden neurons</strong> (ReLU) → <strong style="color:#00ff88">3 output neurons</strong> (Positive / Negative / Neutral). Softmax ensures all probabilities sum to 100%. Total: <strong>14 parameters</strong>.',
+    vals:{xraw:true},
+  },
+  {
+    label:'① EMBEDDINGS — Words to Vectors',
+    color:'#00d4ff',
+    desc:'"amazing" → [+0.9,+0.8,+0.1]. "terribly" → [−0.9,−0.8,+0.2]. Average all words → sentence vector [−0.15, −0.125, +0.15]',
+    infoTitle:'SENTENCE VECTOR',
+    infoHTML:`<div class="vals">
+      <span class="result-badge rb-cyan">x₁ = −0.150</span>
+      <span class="result-badge rb-cyan">x₂ = −0.125</span>
+      <span class="result-badge rb-cyan">x₃ = +0.150</span>
+    </div><br>Slightly negative x₁ and x₂ — negative words ("terribly", "slow") outweigh "amazing". x₃ captures contextual nuance.`,
+    vals:{showEmbed:true},
+  },
+  {
+    label:'② WEIGHTS INITIALISED',
+    color:'#a855f7',
+    desc:'14 random weights assigned. 8 for input→hidden, 6 for hidden→3 outputs. Network knows nothing about sentiment yet.',
+    infoTitle:'INITIAL WEIGHTS (14 parameters)',
+    infoHTML:`<div class="vals">
+      <span class="result-badge rb-violet">w₁₁=0.6</span><span class="result-badge rb-violet">w₂₁=0.4</span><span class="result-badge rb-red">w₃₁=−0.3</span><span class="result-badge rb-violet">b₁=0.1</span>
+      <span class="result-badge rb-red">w₁₂=−0.5</span><span class="result-badge rb-violet">w₂₂=0.7</span><span class="result-badge rb-violet">w₃₂=0.2</span><span class="result-badge rb-red">b₂=−0.1</span>
+      <span class="result-badge rb-green">v₁₁=0.8</span><span class="result-badge rb-red">v₂₁=−0.3</span><span class="result-badge rb-red">v₁₂=−0.6</span><span class="result-badge rb-green">v₂₂=0.9</span><span class="result-badge rb-green">v₁₃=0.2</span><span class="result-badge rb-green">v₂₃=0.4</span>
+    </div>`,
+    vals:{showEmbed:true, wlabels:true},
+  },
+  {
+    label:'③ FORWARD PASS',
+    color:'#00d4ff',
+    desc:'Both h₁ and h₂ = 0.0 (ReLU kills negative z values). All output scores = 0.0 → Softmax gives 33.3% each. Model is guessing.',
+    infoTitle:'FORWARD PASS RESULTS',
+    infoHTML:`<div class="vals">
+      <span class="result-badge rb-red">h₁ = 0.0 (dead — z₁=−0.085)</span>
+      <span class="result-badge rb-red">h₂ = 0.0 (dead — z₂=−0.083)</span>
+    </div><div class="vals" style="margin-top:6px;">
+      <span class="result-badge rb-muted" style="background:rgba(128,128,128,.1);color:#888;border-color:#444">Positive = 33.3%</span>
+      <span class="result-badge rb-muted" style="background:rgba(128,128,128,.1);color:#888;border-color:#444">Negative = 33.3%</span>
+      <span class="result-badge rb-muted" style="background:rgba(128,128,128,.1);color:#888;border-color:#444">Neutral = 33.3%</span>
+    </div>`,
+    vals:{showEmbed:true, wlabels:true, h1:'= 0.0 ✗', h2:'= 0.0 ✗', pos:'33.3%', neg:'33.3%', neu:'33.3%'},
+  },
+  {
+    label:'④ CROSS-ENTROPY LOSS',
+    color:'#ff6b35',
+    desc:'True label = Negative. Predicted = 33.3%. Cross-Entropy Loss = 1.099 — very high because model is just guessing randomly.',
+    infoTitle:'LOSS',
+    infoHTML:`<span class="result-badge rb-red">True: NEGATIVE</span><span class="result-badge rb-orange">Predicted: 33.3%</span><span class="result-badge rb-red">Loss = 1.099</span><br><br>Loss = −log(0.333) = 1.099. After training: −log(0.82) = 0.198. <strong style="color:#00ff88">5× lower.</strong>`,
+    vals:{showEmbed:true, wlabels:true, h1:'= 0.0', h2:'= 0.0', pos:'33.3%', neg:'33.3%', neu:'33.3%', showLoss:true},
+  },
+  {
+    label:'⑤ BACKPROP + UPDATE',
+    color:'#00ff88',
+    desc:'Gradients flow right→left. Softmax+CE gradient = (predicted − true). Dead neurons block updates here — but escape over many examples.',
+    infoTitle:'WEIGHT UPDATES',
+    infoHTML:`<div class="vals">
+      <span class="result-badge rb-red">∂s_pos = +0.333 (lower it)</span>
+      <span class="result-badge rb-red">∂s_neg = −0.667 (raise it!)</span>
+      <span class="result-badge rb-red">∂s_neu = +0.333 (lower it)</span>
+    </div><br>After training on thousands of examples → <span class="result-badge rb-green">Negative: 67%</span> <span class="result-badge rb-green">Positive: 18%</span> <span class="result-badge rb-yellow">Neutral: 15%</span>`,
+    vals:{showEmbed:true, wlabels:true, h1:'= 0.0', h2:'= 0.0', pos:'33.3%', neg:'33.3%', neu:'33.3%', showLoss:true, backprop:true, updateBadge:true},
+  },
+];
+
+let currentPhase = 0;
+
+function setPhase(p) {
+  currentPhase = p;
+  document.querySelectorAll('.pbtn').forEach((b,i) => b.classList.toggle('active', i===p));
+  const ph = phases[p];
+  document.getElementById('phaseLabel').style.color = ph.color;
+  document.getElementById('phaseLabel').textContent = ph.label;
+  document.getElementById('phaseDesc').textContent = ph.desc;
+
+  const info = document.getElementById('archInfo');
+  info.querySelector('.info-title').style.color = ph.color;
+  info.querySelector('.info-title').textContent = ph.infoTitle;
+  const old = info.querySelector('.info-content');
+  if(old) old.remove();
+  const d = document.createElement('div'); d.className='info-content'; d.innerHTML=ph.infoHTML;
+  info.appendChild(d);
+
+  const v = ph.vals;
+  // weight labels
+  document.getElementById('wlabels').setAttribute('opacity', v.wlabels ? '1' : '0');
+  // hidden values
+  setText('val-h1', v.h1 || '');
+  setText('val-h2', v.h2 || '');
+  // output values
+  setText('val-pos', v.pos || '?');
+  setText('val-neg', v.neg || '?');
+  setText('val-neu', v.neu || '?');
+  // badges
+  document.getElementById('loss-badge').setAttribute('opacity', v.showLoss ? '1' : '0');
+  document.getElementById('backprop-arrows').setAttribute('opacity', v.backprop ? '1' : '0');
+  document.getElementById('update-badge').setAttribute('opacity', v.updateBadge ? '1' : '0');
+
+  // Color output nodes based on phase
+  const negNode = document.getElementById('node-neg');
+  if(p >= 4) {
+    // highlight negative as correct
+    negNode.querySelector('rect').setAttribute('stroke-width','3');
+  } else {
+    negNode.querySelector('rect').setAttribute('stroke-width','2');
+  }
+
+  // Brighten lines on forward pass phase
+  const allLines = ['li-x1h1','li-x1h2','li-x2h1','li-x2h2','li-x3h1','li-x3h2','lh-h1pos','lh-h1neg','lh-h1neu','lh-h2pos','lh-h2neg','lh-h2neu'];
+  allLines.forEach(id => {
+    const el = document.getElementById(id);
+    if(!el) return;
+    if(p === 3) {
+      el.setAttribute('stroke-opacity','0.75'); el.setAttribute('stroke-width','2');
+    } else if(p === 5) {
+      el.setAttribute('stroke-opacity','0.18'); el.setAttribute('stroke-width','1.2');
+    } else {
+      el.setAttribute('stroke-opacity', id.startsWith('li') ? '0.38' : '0.38');
+      el.setAttribute('stroke-width','1.5');
+    }
+  });
+}
+
+function setText(id, val) {
+  const el = document.getElementById(id);
+  if(el) el.textContent = val;
+}
+
+function toggle(id) { document.getElementById(id).classList.toggle('open'); }
+function toggleAll() {
+  const steps = document.querySelectorAll('.step');
+  const allOpen = [...steps].every(s => s.classList.contains('open'));
+  steps.forEach(s => { if(allOpen) s.classList.remove('open'); else s.classList.add('open'); });
+  document.querySelector('.expand-all').textContent = allOpen ? '▶ EXPAND ALL CALCULATION STEPS' : '▲ COLLAPSE ALL STEPS';
+}
+
+setPhase(0);
+document.getElementById('s1').classList.add('open');
+</script>
+</body>
+</html>

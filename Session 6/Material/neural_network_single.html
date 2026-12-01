@@ -1,0 +1,343 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Network Architecture — House Price Prediction</title>
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=Orbitron:wght@400;600;700&family=Share+Tech+Mono&display=swap');
+
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+
+  body {
+    background: #0a0e1a;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    min-height: 100vh;
+    font-family: 'Share Tech Mono', monospace;
+    overflow: hidden;
+  }
+
+  .wrapper {
+    position: relative;
+    width: 900px;
+    padding: 40px 20px;
+  }
+
+  h1 {
+    font-family: 'Orbitron', sans-serif;
+    font-size: 14px;
+    font-weight: 600;
+    letter-spacing: 4px;
+    color: #8ab4d4;
+    text-align: center;
+    margin-bottom: 10px;
+    text-transform: uppercase;
+  }
+
+  .diagram {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0;
+    margin-top: 40px;
+    position: relative;
+  }
+
+  /* LAYERS */
+  .layer {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 8px;
+    z-index: 2;
+  }
+
+  .layer-label {
+    font-family: 'Orbitron', sans-serif;
+    font-size: 10px;
+    letter-spacing: 2px;
+    margin-bottom: 14px;
+    text-align: center;
+  }
+
+  .layer-label .main { display: block; font-weight: 700; font-size: 11px; }
+  .layer-label .sub { display: block; font-size: 9px; margin-top: 3px; opacity: 0.7; }
+
+  .input-label .main { color: #4dd0e1; }
+  .hidden-label .main { color: #b39ddb; }
+  .output-label .main { color: #69f0ae; }
+
+  /* INPUT NODES */
+  .input-node {
+    width: 110px;
+    height: 52px;
+    border: 2px solid #4dd0e1;
+    border-radius: 8px;
+    background: rgba(77, 208, 225, 0.07);
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    box-shadow: 0 0 12px rgba(77,208,225,0.25), inset 0 0 12px rgba(77,208,225,0.05);
+    animation: pulseBlue 3s ease-in-out infinite;
+  }
+
+  .input-node .feat { font-family: 'Orbitron', sans-serif; font-size: 11px; font-weight: 700; color: #4dd0e1; }
+  .input-node .val  { font-size: 11px; color: #7ecfda; margin-top: 2px; }
+
+  /* HIDDEN NODES */
+  .hidden-node {
+    width: 90px;
+    height: 90px;
+    border-radius: 50%;
+    border: 2px solid #9575cd;
+    background: radial-gradient(circle at 40% 40%, rgba(149,117,205,0.3), rgba(60,20,100,0.6));
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    box-shadow: 0 0 20px rgba(149,117,205,0.5), inset 0 0 20px rgba(149,117,205,0.1);
+    animation: pulseViolet 3s ease-in-out infinite;
+  }
+  .hidden-node:nth-child(2) { animation-delay: 0.4s; }
+
+  .hidden-node .hname { font-family: 'Orbitron', sans-serif; font-size: 15px; font-weight: 700; color: #fff; }
+  .hidden-node .htype { font-size: 10px; color: #b39ddb; margin-top: 3px; }
+  .hidden-node .hval  { font-size: 10px; color: #ce93d8; margin-top: 2px; }
+
+  /* OUTPUT NODE */
+  .output-node {
+    width: 110px;
+    height: 110px;
+    border-radius: 50%;
+    border: 2px solid #69f0ae;
+    background: radial-gradient(circle at 40% 40%, rgba(105,240,174,0.2), rgba(0,60,30,0.7));
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    box-shadow: 0 0 30px rgba(105,240,174,0.5), inset 0 0 20px rgba(105,240,174,0.1);
+    animation: pulseGreen 3s ease-in-out infinite;
+  }
+
+  .output-node .oname { font-family: 'Orbitron', sans-serif; font-size: 12px; font-weight: 700; color: #fff; }
+  .output-node .osub  { font-size: 9px; color: #a5d6a7; margin-top: 2px; }
+  .output-node .oprice{ font-family: 'Orbitron', sans-serif; font-size: 13px; font-weight: 700; color: #69f0ae; margin-top: 6px; }
+
+  /* SVG CANVAS */
+  svg.connections {
+    position: absolute;
+    top: 0; left: 0;
+    width: 100%; height: 100%;
+    pointer-events: none;
+    z-index: 1;
+  }
+
+  /* ANIMATIONS */
+  @keyframes pulseBlue {
+    0%,100% { box-shadow: 0 0 12px rgba(77,208,225,0.25), inset 0 0 12px rgba(77,208,225,0.05); }
+    50%      { box-shadow: 0 0 22px rgba(77,208,225,0.5), inset 0 0 16px rgba(77,208,225,0.1); }
+  }
+  @keyframes pulseViolet {
+    0%,100% { box-shadow: 0 0 20px rgba(149,117,205,0.4); }
+    50%      { box-shadow: 0 0 35px rgba(149,117,205,0.7); }
+  }
+  @keyframes pulseGreen {
+    0%,100% { box-shadow: 0 0 30px rgba(105,240,174,0.4); }
+    50%      { box-shadow: 0 0 50px rgba(105,240,174,0.7); }
+  }
+
+  @keyframes flowDash {
+    to { stroke-dashoffset: -20; }
+  }
+
+  .flow-line {
+    stroke-dasharray: 6 4;
+    animation: flowDash 1.2s linear infinite;
+  }
+
+  .hidden-nodes { gap: 20px; }
+
+  .spacer { flex: 1; }
+</style>
+</head>
+<body>
+<div class="wrapper">
+  <h1>Network Architecture — House Price Prediction</h1>
+
+  <div class="diagram" id="diagram">
+    <!-- INPUT LAYER -->
+    <div class="layer" id="inputLayer">
+      <div class="layer-label input-label">
+        <span class="main">INPUT LAYER</span>
+        <span class="sub">3 neurons</span>
+      </div>
+      <div class="input-node" id="n-size">
+        <span class="feat">Size</span>
+        <span class="val">x₁ = 1500</span>
+      </div>
+      <div class="input-node" id="n-beds">
+        <span class="feat">Bedrooms</span>
+        <span class="val">x₂ = 3</span>
+      </div>
+      <div class="input-node" id="n-age">
+        <span class="feat">Age</span>
+        <span class="val">x₃ = 10 yrs</span>
+      </div>
+    </div>
+
+    <div class="spacer"></div>
+
+    <!-- HIDDEN LAYER -->
+    <div class="layer hidden-nodes" id="hiddenLayer">
+      <div class="layer-label hidden-label">
+        <span class="main">HIDDEN LAYER</span>
+        <span class="sub">2 neurons (ReLU)</span>
+      </div>
+      <div class="hidden-node" id="n-h1">
+        <span class="hname">h₁</span>
+        <span class="htype">ReLU</span>
+      </div>
+      <div class="hidden-node" id="n-h2">
+        <span class="hname">h₂</span>
+        <span class="htype">ReLU</span>
+        <span class="hval">= 0.260</span>
+      </div>
+    </div>
+
+    <div class="spacer"></div>
+
+    <!-- OUTPUT LAYER -->
+    <div class="layer" id="outputLayer">
+      <div class="layer-label output-label">
+        <span class="main">OUTPUT LAYER</span>
+        <span class="sub">1 neuron</span>
+      </div>
+      <div class="output-node" id="n-out">
+        <span class="oname">Output</span>
+        <span class="osub">Predicted</span>
+        <span class="oprice">$243.7K</span>
+      </div>
+    </div>
+  </div>
+
+  <!-- SVG drawn via JS after layout -->
+  <svg class="connections" id="svgCanvas"></svg>
+</div>
+
+<script>
+function getCenter(el, svgRect) {
+  const r = el.getBoundingClientRect();
+  return {
+    x: r.left - svgRect.left + r.width / 2,
+    y: r.top  - svgRect.top  + r.height / 2,
+  };
+}
+function getRightEdge(el, svgRect) {
+  const r = el.getBoundingClientRect();
+  return { x: r.right - svgRect.left, y: r.top - svgRect.top + r.height / 2 };
+}
+function getLeftEdge(el, svgRect) {
+  const r = el.getBoundingClientRect();
+  return { x: r.left - svgRect.left, y: r.top - svgRect.top + r.height / 2 };
+}
+
+function drawLine(svg, x1, y1, x2, y2, color, label, labelColor, offset, labelT) {
+  const g = document.createElementNS('http://www.w3.org/2000/svg','g');
+
+  // glow path
+  const glow = document.createElementNS('http://www.w3.org/2000/svg','path');
+  const cx = (x1+x2)/2;
+  const d = `M${x1},${y1} C${cx},${y1} ${cx},${y2} ${x2},${y2}`;
+  glow.setAttribute('d', d);
+  glow.setAttribute('fill','none');
+  glow.setAttribute('stroke', color);
+  glow.setAttribute('stroke-width','4');
+  glow.setAttribute('stroke-opacity','0.15');
+  glow.setAttribute('filter','url(#blur)');
+  g.appendChild(glow);
+
+  // main path
+  const path = document.createElementNS('http://www.w3.org/2000/svg','path');
+  path.setAttribute('d', d);
+  path.setAttribute('fill','none');
+  path.setAttribute('stroke', color);
+  path.setAttribute('stroke-width','1.5');
+  path.setAttribute('stroke-opacity','0.6');
+  path.classList.add('flow-line');
+  g.appendChild(path);
+
+  // label — labelT controls how far along the curve (0..1), default 0.45
+  if (label) {
+    const t = (labelT !== undefined) ? labelT : 0.45;
+    // cubic bezier point at t: P = (1-t)^3*P0 + 3(1-t)^2*t*CP1 + 3(1-t)*t^2*CP2 + t^3*P1
+    const mt = 1 - t;
+    const bx = mt*mt*mt*x1 + 3*mt*mt*t*cx + 3*mt*t*t*cx + t*t*t*x2;
+    const by = mt*mt*mt*y1 + 3*mt*mt*t*y1 + 3*mt*t*t*y2 + t*t*t*y2;
+    const txt = document.createElementNS('http://www.w3.org/2000/svg','text');
+    txt.setAttribute('x', bx);
+    txt.setAttribute('y', by + (offset || 0));
+    txt.setAttribute('fill', labelColor || '#fff');
+    txt.setAttribute('font-size','10');
+    txt.setAttribute('font-family','Share Tech Mono, monospace');
+    txt.setAttribute('text-anchor','middle');
+    txt.setAttribute('opacity','0.9');
+    txt.textContent = label;
+    g.appendChild(txt);
+  }
+
+  svg.appendChild(g);
+}
+
+window.addEventListener('load', () => {
+  const svg = document.getElementById('svgCanvas');
+  const svgRect = svg.getBoundingClientRect();
+
+  // Nodes
+  const size = document.getElementById('n-size');
+  const beds = document.getElementById('n-beds');
+  const age  = document.getElementById('n-age');
+  const h1   = document.getElementById('n-h1');
+  const h2   = document.getElementById('n-h2');
+  const out  = document.getElementById('n-out');
+
+  // defs
+  const defs = document.createElementNS('http://www.w3.org/2000/svg','defs');
+  defs.innerHTML = `
+    <filter id="blur"><feGaussianBlur stdDeviation="4"/></filter>
+    <marker id="arr" markerWidth="6" markerHeight="6" refX="5" refY="3" orient="auto">
+      <path d="M0,0 L6,3 L0,6 Z" fill="#9575cd" opacity="0.8"/>
+    </marker>
+  `;
+  svg.appendChild(defs);
+
+  const weights_input_h = [
+    { from: size, to: h1, label: 'w₁₁=0.5', color: '#7986cb', lo: -10, lt: 0.35 },
+    { from: size, to: h2, label: 'w₁₂=0.4', color: '#7986cb', lo:  10, lt: 0.35 },
+    { from: beds, to: h1, label: 'w₂₁=0.3', color: '#7986cb', lo: -10, lt: 0.45 },
+    { from: beds, to: h2, label: 'w₂₂=0.6', color: '#7986cb', lo:  10, lt: 0.45 },
+    { from: age,  to: h1, label: 'w₃₁=−0.4', color: '#7986cb', lo: -22, lt: 0.25 },
+    { from: age,  to: h2, label: 'w₃₂=−0.2', color: '#7986cb', lo:  18, lt: 0.25 },
+  ];
+
+  weights_input_h.forEach(w => {
+    const from = getRightEdge(w.from, svgRect);
+    const to   = getLeftEdge(w.to, svgRect);
+    drawLine(svg, from.x, from.y, to.x, to.y, w.color, w.label, '#90caf9', w.lo, w.lt);
+  });
+
+  // h → output
+  [
+    { from: h1, label: 'v₁=0.7', color: '#4db6ac', lo: -8 },
+    { from: h2, label: 'v₂=0.5', color: '#4db6ac', lo:  8 },
+  ].forEach(w => {
+    const from = getRightEdge(w.from, svgRect);
+    const to   = getLeftEdge(out, svgRect);
+    drawLine(svg, from.x, from.y, to.x, to.y, w.color, w.label, '#80cbc4', w.lo);
+  });
+});
+</script>
+</body>
+</html>

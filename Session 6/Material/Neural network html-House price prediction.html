@@ -1,0 +1,689 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Neural Network — Complete Walkthrough</title>
+<style>
+@import url('https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@300;400;600;700&family=Syne:wght@400;700;800&display=swap');
+
+:root {
+  --bg:#060a10; --surface:#0d1420; --surface2:#131c2e; --border:#1e2d45;
+  --cyan:#00d4ff; --violet:#a855f7; --green:#00ff88;
+  --orange:#ff6b35; --yellow:#ffd700; --red:#ff4466; --text:#c8d8f0; --muted:#4a6080;
+}
+*{margin:0;padding:0;box-sizing:border-box;}
+body{background:var(--bg);color:var(--text);font-family:'JetBrains Mono',monospace;min-height:100vh;overflow-x:hidden;}
+body::before{content:'';position:fixed;inset:0;background-image:linear-gradient(rgba(0,212,255,0.03) 1px,transparent 1px),linear-gradient(90deg,rgba(0,212,255,0.03) 1px,transparent 1px);background-size:40px 40px;pointer-events:none;z-index:0;}
+.page{position:relative;z-index:1;max-width:1020px;margin:0 auto;padding:30px 20px 80px;}
+
+/* HEADER */
+.header{text-align:center;padding:36px 0 30px;}
+.header h1{font-family:'Syne',sans-serif;font-size:clamp(20px,4vw,34px);font-weight:800;letter-spacing:2px;background:linear-gradient(135deg,var(--cyan),var(--violet),var(--green));-webkit-background-clip:text;-webkit-text-fill-color:transparent;background-clip:text;margin-bottom:8px;}
+.header p{color:var(--muted);font-size:12px;letter-spacing:1px;}
+
+/* ═══════════════════════════════════════════
+   INTERACTIVE ARCHITECTURE SECTION
+═══════════════════════════════════════════ */
+.arch-section{background:var(--surface);border:1px solid var(--border);border-radius:14px;padding:28px 24px 24px;margin-bottom:32px;}
+
+.phase-label{text-align:center;font-family:'Syne',sans-serif;font-size:13px;font-weight:700;letter-spacing:3px;margin-bottom:4px;transition:color 0.4s;}
+.phase-desc{text-align:center;font-size:11px;color:var(--muted);margin-bottom:20px;min-height:32px;transition:all 0.3s;}
+
+/* PHASE BUTTONS */
+.phase-btns{display:flex;gap:8px;justify-content:center;flex-wrap:wrap;margin-bottom:24px;}
+.pbtn{
+  padding:9px 16px;border-radius:6px;border:1px solid var(--border);
+  background:var(--surface2);color:var(--muted);font-family:'JetBrains Mono',monospace;
+  font-size:11px;cursor:pointer;transition:all 0.25s;letter-spacing:0.5px;
+  display:flex;align-items:center;gap:6px;
+}
+.pbtn:hover{border-color:var(--cyan);color:var(--cyan);}
+.pbtn.active{color:#000;font-weight:700;}
+.pbtn.p0.active{background:var(--muted);border-color:var(--muted);}
+.pbtn.p1.active{background:var(--violet);border-color:var(--violet);}
+.pbtn.p2.active{background:var(--cyan);border-color:var(--cyan);}
+.pbtn.p3.active{background:var(--orange);border-color:var(--orange);}
+.pbtn.p4.active{background:var(--red);border-color:var(--red);}
+.pbtn.p5.active{background:var(--green);border-color:var(--green);}
+
+/* SVG ARCHITECTURE */
+#archSvg{width:100%;max-height:340px;display:block;}
+
+/* INFO PANEL below arch */
+.arch-info{margin-top:18px;background:#080d16;border-radius:8px;border:1px solid var(--border);padding:16px 20px;min-height:72px;font-size:12px;line-height:1.8;transition:all 0.3s;}
+.arch-info .info-title{font-family:'Syne',sans-serif;font-size:12px;font-weight:700;letter-spacing:2px;margin-bottom:8px;}
+.arch-info .vals{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px;}
+
+/* ═══════════════════════════════════════════
+   CALCULATION STEPS (accordion)
+═══════════════════════════════════════════ */
+.step{margin-bottom:22px;border:1px solid var(--border);border-radius:12px;background:var(--surface);overflow:hidden;transition:border-color 0.3s;}
+.step:hover{border-color:var(--muted);}
+.step-header{display:flex;align-items:center;gap:14px;padding:16px 22px;cursor:pointer;user-select:none;background:var(--surface2);}
+.step-num{width:34px;height:34px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-family:'Syne',sans-serif;font-size:13px;font-weight:800;flex-shrink:0;}
+.s1 .step-num{background:rgba(0,212,255,.15);color:var(--cyan);border:1px solid var(--cyan);}
+.s2 .step-num{background:rgba(168,85,247,.15);color:var(--violet);border:1px solid var(--violet);}
+.s3 .step-num{background:rgba(0,255,136,.15);color:var(--green);border:1px solid var(--green);}
+.s4 .step-num{background:rgba(255,107,53,.15);color:var(--orange);border:1px solid var(--orange);}
+.s5 .step-num{background:rgba(255,215,0,.15);color:var(--yellow);border:1px solid var(--yellow);}
+.s6 .step-num{background:rgba(255,68,102,.15);color:var(--red);border:1px solid var(--red);}
+.step-title{font-family:'Syne',sans-serif;font-size:14px;font-weight:700;flex:1;}
+.s1 .step-title{color:var(--cyan);} .s2 .step-title{color:var(--violet);} .s3 .step-title{color:var(--green);}
+.s4 .step-title{color:var(--orange);} .s5 .step-title{color:var(--yellow);} .s6 .step-title{color:var(--red);}
+.step-toggle{color:var(--muted);font-size:16px;transition:transform 0.3s;}
+.step.open .step-toggle{transform:rotate(180deg);}
+.step-body{display:none;padding:22px;border-top:1px solid var(--border);}
+.step.open .step-body{display:block;}
+
+.section-label{font-size:10px;letter-spacing:3px;text-transform:uppercase;color:var(--muted);margin-bottom:10px;margin-top:20px;}
+.section-label:first-child{margin-top:0;}
+.formula{background:#080d16;border:1px solid var(--border);border-left:3px solid currentColor;border-radius:6px;padding:13px 16px;margin:10px 0;font-size:12px;line-height:1.9;}
+.formula.cyan{color:var(--cyan);border-left-color:var(--cyan);} .formula.violet{color:var(--violet);border-left-color:var(--violet);}
+.formula.green{color:var(--green);border-left-color:var(--green);} .formula.orange{color:var(--orange);border-left-color:var(--orange);}
+.formula.yellow{color:var(--yellow);border-left-color:var(--yellow);} .formula.red{color:var(--red);border-left-color:var(--red);}
+.formula .line{display:block;} .formula .dim{color:var(--muted);font-size:11px;} .formula .result{font-weight:700;font-size:14px;}
+.calc-table{width:100%;border-collapse:collapse;margin:12px 0;font-size:12px;}
+.calc-table th{background:#0a1220;color:var(--muted);font-size:10px;letter-spacing:2px;text-transform:uppercase;padding:9px 12px;text-align:left;border:1px solid var(--border);}
+.calc-table td{padding:9px 12px;border:1px solid var(--border);line-height:1.5;}
+.calc-table tr:nth-child(even) td{background:rgba(255,255,255,.02);}
+.hl-cyan{color:var(--cyan)!important;font-weight:600;} .hl-violet{color:var(--violet)!important;font-weight:600;}
+.hl-green{color:var(--green)!important;font-weight:600;} .hl-orange{color:var(--orange)!important;font-weight:600;}
+.hl-yellow{color:var(--yellow)!important;font-weight:600;} .hl-red{color:var(--red)!important;font-weight:600;} .hl-muted{color:var(--muted)!important;}
+.result-badge{display:inline-block;padding:3px 10px;border-radius:20px;font-size:11px;font-weight:700;margin:3px 3px 3px 0;}
+.rb-cyan{background:rgba(0,212,255,.12);color:var(--cyan);border:1px solid rgba(0,212,255,.3);}
+.rb-violet{background:rgba(168,85,247,.12);color:var(--violet);border:1px solid rgba(168,85,247,.3);}
+.rb-green{background:rgba(0,255,136,.12);color:var(--green);border:1px solid rgba(0,255,136,.3);}
+.rb-orange{background:rgba(255,107,53,.12);color:var(--orange);border:1px solid rgba(255,107,53,.3);}
+.rb-yellow{background:rgba(255,215,0,.12);color:var(--yellow);border:1px solid rgba(255,215,0,.3);}
+.rb-red{background:rgba(255,68,102,.12);color:var(--red);border:1px solid rgba(255,68,102,.3);}
+.neuron-calc{background:#080d16;border-radius:10px;border:1px solid var(--border);padding:18px;margin:12px 0;}
+.neuron-calc h4{font-family:'Syne',sans-serif;font-size:12px;margin-bottom:14px;letter-spacing:1px;}
+.chain{display:flex;align-items:center;gap:0;margin:14px 0;overflow-x:auto;padding-bottom:4px;}
+.chain-part{background:var(--surface2);border:1px solid var(--border);border-radius:6px;padding:9px 11px;font-size:11px;text-align:center;white-space:nowrap;}
+.chain-x{color:var(--muted);padding:0 6px;font-size:13px;flex-shrink:0;}
+.weight-update{display:flex;align-items:center;gap:10px;background:#080d16;border:1px solid var(--border);border-radius:8px;padding:12px 16px;margin:8px 0;flex-wrap:wrap;font-size:12px;}
+.wu-old{color:var(--muted);text-decoration:line-through;} .wu-arrow{color:var(--muted);}
+.wu-new{font-weight:700;font-size:13px;}
+.insight{background:linear-gradient(135deg,rgba(0,212,255,.04),rgba(168,85,247,.04));border:1px solid rgba(0,212,255,.15);border-radius:8px;padding:14px 18px;margin:16px 0;font-size:12px;line-height:1.8;}
+.insight strong{color:var(--cyan);}
+.divider{border:none;border-top:1px solid var(--border);margin:18px 0;}
+p.note{font-size:12px;color:var(--muted);line-height:1.7;margin:6px 0;}
+.expand-all{display:block;margin:0 auto 26px;background:transparent;border:1px solid var(--border);color:var(--muted);font-family:'JetBrains Mono',monospace;font-size:11px;padding:7px 18px;border-radius:20px;cursor:pointer;letter-spacing:1px;transition:all 0.2s;}
+.expand-all:hover{border-color:var(--cyan);color:var(--cyan);}
+.loss-row{display:flex;align-items:center;gap:10px;margin-bottom:7px;font-size:11px;}
+.loss-epoch{width:60px;color:var(--muted);flex-shrink:0;text-align:right;}
+.loss-bar-bg{flex:1;background:#0a1220;border-radius:3px;height:15px;overflow:hidden;}
+.loss-bar{height:100%;border-radius:3px;display:flex;align-items:center;padding-left:5px;font-size:10px;font-weight:700;}
+.loss-val{width:55px;text-align:right;color:var(--text);flex-shrink:0;}
+</style>
+</head>
+<body>
+<div class="page">
+
+<div class="header">
+  <h1>Neural Network — Complete Walkthrough</h1>
+  <p>House Price Prediction · Interactive Architecture + Step-by-Step Calculations</p>
+</div>
+
+<!-- ══════════════════════════════════════════ -->
+<!--  INTERACTIVE ARCHITECTURE DIAGRAM          -->
+<!-- ══════════════════════════════════════════ -->
+<div class="arch-section">
+
+  <div class="phase-label" id="phaseLabel">ARCHITECTURE OVERVIEW</div>
+  <div class="phase-desc" id="phaseDesc">Click a button below to walk through each phase of the neural network</div>
+
+  <div class="phase-btns">
+    <button class="pbtn p0 active" onclick="setPhase(0)">⬡ Architecture</button>
+    <button class="pbtn p1" onclick="setPhase(1)">① Init Weights</button>
+    <button class="pbtn p2" onclick="setPhase(2)">② Forward Pass</button>
+    <button class="pbtn p3" onclick="setPhase(3)">③ Calculate Loss</button>
+    <button class="pbtn p4" onclick="setPhase(4)">④ Backprop</button>
+    <button class="pbtn p5" onclick="setPhase(5)">⑤ Update Weights</button>
+  </div>
+
+  <svg id="archSvg" viewBox="0 0 820 310" xmlns="http://www.w3.org/2000/svg">
+    <defs>
+      <filter id="glow2"><feGaussianBlur stdDeviation="4" result="b"/><feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge></filter>
+      <filter id="glow1"><feGaussianBlur stdDeviation="2.5" result="b"/><feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge></filter>
+      <marker id="arr-c" markerWidth="7" markerHeight="7" refX="6" refY="3.5" orient="auto"><polygon points="0,0 7,3.5 0,7" fill="#00d4ff" opacity="0.8"/></marker>
+      <marker id="arr-v" markerWidth="7" markerHeight="7" refX="6" refY="3.5" orient="auto"><polygon points="0,0 7,3.5 0,7" fill="#a855f7" opacity="0.8"/></marker>
+      <marker id="arr-g" markerWidth="7" markerHeight="7" refX="6" refY="3.5" orient="auto"><polygon points="0,0 7,3.5 0,7" fill="#00ff88" opacity="0.8"/></marker>
+      <marker id="arr-o" markerWidth="7" markerHeight="7" refX="6" refY="3.5" orient="auto"><polygon points="0,0 7,3.5 0,7" fill="#ff6b35" opacity="0.8"/></marker>
+      <marker id="arr-r" markerWidth="7" markerHeight="7" refX="6" refY="3.5" orient="auto"><polygon points="0,0 7,3.5 0,7" fill="#ff4466" opacity="0.8"/></marker>
+    </defs>
+
+    <!-- LAYER LABELS -->
+    <text x="110" y="22" text-anchor="middle" font-family="Syne,sans-serif" font-size="11" font-weight="700" fill="#00d4ff" letter-spacing="2">INPUT LAYER</text>
+    <text x="110" y="37" text-anchor="middle" font-family="JetBrains Mono,monospace" font-size="9" fill="#4a6080">3 neurons</text>
+    <text x="430" y="22" text-anchor="middle" font-family="Syne,sans-serif" font-size="11" font-weight="700" fill="#a855f7" letter-spacing="2">HIDDEN LAYER</text>
+    <text x="430" y="37" text-anchor="middle" font-family="JetBrains Mono,monospace" font-size="9" fill="#4a6080">2 neurons (ReLU)</text>
+    <text x="700" y="22" text-anchor="middle" font-family="Syne,sans-serif" font-size="11" font-weight="700" fill="#00ff88" letter-spacing="2">OUTPUT LAYER</text>
+    <text x="700" y="37" text-anchor="middle" font-family="JetBrains Mono,monospace" font-size="9" fill="#4a6080">1 neuron</text>
+
+    <!-- CONNECTION LINES (drawn before nodes so nodes sit on top) -->
+    <!-- Input→Hidden: Size→h1, Size→h2, Beds→h1, Beds→h2, Age→h1, Age→h2 -->
+    <!-- Size(110,95) → h1(430,120), h2(430,220) -->
+    <!-- Beds(110,175) → h1,h2 -->
+    <!-- Age(110,255) → h1,h2 -->
+    <g id="lines-input-hidden">
+      <!-- Size → h1 -->
+      <path id="l-s-h1" d="M175,95 C300,95 300,120 368,120" stroke="#a855f7" stroke-width="1.5" fill="none" stroke-opacity="0.45" marker-end="url(#arr-v)"/>
+      <!-- Size → h2 -->
+      <path id="l-s-h2" d="M175,95 C300,95 300,220 368,220" stroke="#a855f7" stroke-width="1.5" fill="none" stroke-opacity="0.35" marker-end="url(#arr-v)"/>
+      <!-- Beds → h1 -->
+      <path id="l-b-h1" d="M175,175 C300,175 300,120 368,120" stroke="#a855f7" stroke-width="1.5" fill="none" stroke-opacity="0.45" marker-end="url(#arr-v)"/>
+      <!-- Beds → h2 -->
+      <path id="l-b-h2" d="M175,175 C300,175 300,220 368,220" stroke="#a855f7" stroke-width="1.5" fill="none" stroke-opacity="0.35" marker-end="url(#arr-v)"/>
+      <!-- Age → h1 -->
+      <path id="l-a-h1" d="M175,255 C300,255 300,120 368,120" stroke="#a855f7" stroke-width="1.5" fill="none" stroke-opacity="0.35" marker-end="url(#arr-v)"/>
+      <!-- Age → h2 -->
+      <path id="l-a-h2" d="M175,255 C300,255 300,220 368,220" stroke="#a855f7" stroke-width="1.5" fill="none" stroke-opacity="0.45" marker-end="url(#arr-v)"/>
+    </g>
+
+    <!-- Hidden → Output -->
+    <g id="lines-hidden-output">
+      <!-- h1 → out -->
+      <path id="l-h1-o" d="M492,120 C580,120 620,170 638,170" stroke="#00ff88" stroke-width="1.5" fill="none" stroke-opacity="0.5" marker-end="url(#arr-g)"/>
+      <!-- h2 → out -->
+      <path id="l-h2-o" d="M492,220 C580,220 620,170 638,170" stroke="#00ff88" stroke-width="1.5" fill="none" stroke-opacity="0.5" marker-end="url(#arr-g)"/>
+    </g>
+
+    <!-- WEIGHT LABELS on lines (shown in phase 1+) -->
+    <g id="wlabels" opacity="0">
+      <!-- input→h1 weights -->
+      <text x="268" y="97"  font-family="JetBrains Mono" font-size="9" fill="#00d4ff" text-anchor="middle">w₁₁=0.5</text>
+      <text x="265" y="148" font-family="JetBrains Mono" font-size="9" fill="#00d4ff" text-anchor="middle">w₁₂=0.4</text>
+      <text x="268" y="165" font-family="JetBrains Mono" font-size="9" fill="#00d4ff" text-anchor="middle">w₂₁=0.3</text>
+      <text x="265" y="202" font-family="JetBrains Mono" font-size="9" fill="#00d4ff" text-anchor="middle">w₂₂=0.6</text>
+      <text x="262" y="218" font-family="JetBrains Mono" font-size="9" fill="#ff6b35" text-anchor="middle">w₃₁=−0.4</text>
+      <text x="262" y="252" font-family="JetBrains Mono" font-size="9" fill="#ff6b35" text-anchor="middle">w₃₂=−0.2</text>
+      <!-- hidden→output weights -->
+      <text x="572" y="133" font-family="JetBrains Mono" font-size="9" fill="#00ff88" text-anchor="middle">v₁=0.7</text>
+      <text x="572" y="218" font-family="JetBrains Mono" font-size="9" fill="#00ff88" text-anchor="middle">v₂=0.5</text>
+    </g>
+
+    <!-- INPUT NODES -->
+    <!-- Size -->
+    <g id="node-size">
+      <rect x="46" y="68" width="128" height="54" rx="8" fill="rgba(0,212,255,0.07)" stroke="#00d4ff" stroke-width="1.8" filter="url(#glow1)"/>
+      <text x="110" y="90" text-anchor="middle" font-family="Syne,sans-serif" font-size="12" font-weight="700" fill="#00d4ff">Size</text>
+      <text x="110" y="108" text-anchor="middle" font-family="JetBrains Mono,monospace" font-size="10" fill="#7ecfda" id="val-size">x₁ = 1500</text>
+    </g>
+    <!-- Bedrooms -->
+    <g id="node-beds">
+      <rect x="46" y="148" width="128" height="54" rx="8" fill="rgba(0,212,255,0.07)" stroke="#00d4ff" stroke-width="1.8" filter="url(#glow1)"/>
+      <text x="110" y="170" text-anchor="middle" font-family="Syne,sans-serif" font-size="12" font-weight="700" fill="#00d4ff">Bedrooms</text>
+      <text x="110" y="188" text-anchor="middle" font-family="JetBrains Mono,monospace" font-size="10" fill="#7ecfda" id="val-beds">x₂ = 3</text>
+    </g>
+    <!-- Age -->
+    <g id="node-age">
+      <rect x="46" y="228" width="128" height="54" rx="8" fill="rgba(0,212,255,0.07)" stroke="#00d4ff" stroke-width="1.8" filter="url(#glow1)"/>
+      <text x="110" y="250" text-anchor="middle" font-family="Syne,sans-serif" font-size="12" font-weight="700" fill="#00d4ff">Age</text>
+      <text x="110" y="268" text-anchor="middle" font-family="JetBrains Mono,monospace" font-size="10" fill="#7ecfda" id="val-age">x₃ = 10 yrs</text>
+    </g>
+
+    <!-- HIDDEN NEURONS -->
+    <!-- h1 -->
+    <g id="node-h1">
+      <circle cx="430" cy="120" r="60" fill="rgba(60,10,100,0.55)" stroke="#a855f7" stroke-width="2" filter="url(#glow2)"/>
+      <text x="430" y="113" text-anchor="middle" font-family="Syne,sans-serif" font-size="16" font-weight="800" fill="#fff">h₁</text>
+      <text x="430" y="130" text-anchor="middle" font-family="JetBrains Mono,monospace" font-size="10" fill="#b39ddb">ReLU</text>
+      <text x="430" y="147" text-anchor="middle" font-family="JetBrains Mono,monospace" font-size="10" fill="#ce93d8" id="val-h1"></text>
+    </g>
+    <!-- h2 -->
+    <g id="node-h2">
+      <circle cx="430" cy="220" r="60" fill="rgba(60,10,100,0.55)" stroke="#a855f7" stroke-width="2" filter="url(#glow2)"/>
+      <text x="430" y="213" text-anchor="middle" font-family="Syne,sans-serif" font-size="16" font-weight="800" fill="#fff">h₂</text>
+      <text x="430" y="230" text-anchor="middle" font-family="JetBrains Mono,monospace" font-size="10" fill="#b39ddb">ReLU</text>
+      <text x="430" y="247" text-anchor="middle" font-family="JetBrains Mono,monospace" font-size="10" fill="#ce93d8" id="val-h2"></text>
+    </g>
+
+    <!-- OUTPUT NODE -->
+    <g id="node-out">
+      <circle cx="700" cy="170" r="68" fill="rgba(0,60,30,0.6)" stroke="#00ff88" stroke-width="2" filter="url(#glow2)"/>
+      <text x="700" y="158" text-anchor="middle" font-family="Syne,sans-serif" font-size="13" font-weight="700" fill="#fff">Output</text>
+      <text x="700" y="174" text-anchor="middle" font-family="JetBrains Mono,monospace" font-size="10" fill="#a5d6a7">Predicted</text>
+      <text x="700" y="194" text-anchor="middle" font-family="Syne,sans-serif" font-size="15" font-weight="800" fill="#00ff88" id="val-out">$???</text>
+    </g>
+
+    <!-- FLOW PARTICLE (animated dot traveling a line) -->
+    <circle id="particle" r="4" fill="#00d4ff" opacity="0" filter="url(#glow1)">
+      <animate id="particleAnim" attributeName="opacity" values="0" dur="1s" begin="indefinite"/>
+    </circle>
+
+    <!-- ERROR BADGE (phase 3) -->
+    <g id="error-badge" opacity="0">
+      <rect x="596" y="56" width="208" height="52" rx="8" fill="rgba(255,68,102,0.12)" stroke="#ff4466" stroke-width="1.5"/>
+      <text x="700" y="77" text-anchor="middle" font-family="Syne,sans-serif" font-size="10" font-weight="700" fill="#ff4466" letter-spacing="2">LOSS (MSE)</text>
+      <text x="700" y="97" text-anchor="middle" font-family="JetBrains Mono,monospace" font-size="13" font-weight="700" fill="#ff4466" id="val-loss">642.7</text>
+    </g>
+
+    <!-- BACKPROP ARROWS (phase 4) -->
+    <g id="backprop-arrows" opacity="0">
+      <path d="M638,170 C620,170 580,120 492,120" stroke="#ff4466" stroke-width="1.8" fill="none" stroke-dasharray="5,3" marker-end="url(#arr-r)"/>
+      <path d="M638,170 C620,170 580,220 492,220" stroke="#ff4466" stroke-width="1.8" fill="none" stroke-dasharray="5,3" marker-end="url(#arr-r)"/>
+      <path d="M368,120 C300,120 300,95 175,95" stroke="#ff4466" stroke-width="1.5" fill="none" stroke-dasharray="4,3" opacity="0.7" marker-end="url(#arr-r)"/>
+      <path d="M368,120 C300,120 300,175 175,175" stroke="#ff4466" stroke-width="1.5" fill="none" stroke-dasharray="4,3" opacity="0.7" marker-end="url(#arr-r)"/>
+      <path d="M368,120 C300,120 300,255 175,255" stroke="#ff4466" stroke-width="1.5" fill="none" stroke-dasharray="4,3" opacity="0.7" marker-end="url(#arr-r)"/>
+      <text x="430" y="290" text-anchor="middle" font-family="Syne,sans-serif" font-size="11" font-weight="700" fill="#ff4466" letter-spacing="2">◀ GRADIENTS FLOWING BACK</text>
+    </g>
+
+    <!-- UPDATED WEIGHT BADGE (phase 5) -->
+    <g id="update-badge" opacity="0">
+      <rect x="30" y="290" width="760" height="16" rx="4" fill="rgba(0,255,136,0.06)" stroke="rgba(0,255,136,0.2)" stroke-width="1"/>
+      <text x="415" y="302" text-anchor="middle" font-family="JetBrains Mono,monospace" font-size="10" fill="#00ff88">w₁₁: 0.500→0.5007   v₁: 0.700→0.7007   w₁₂: 0.400→0.4003   v₂: 0.500→0.5013</text>
+    </g>
+
+  </svg>
+
+  <div class="arch-info" id="archInfo">
+    <div class="info-title" style="color:var(--muted)">READY</div>
+    <div>This diagram shows the full architecture: 3 inputs → 2 hidden neurons (ReLU) → 1 output. Click any button above to animate a phase.</div>
+  </div>
+</div>
+
+<button class="expand-all" onclick="toggleAll()">▶ EXPAND ALL CALCULATION STEPS</button>
+
+<!-- ══════════════════════════════════════════════════════════ -->
+<!-- STEP 1: NORMALIZATION -->
+<!-- ══════════════════════════════════════════════════════════ -->
+<div class="step s1" id="s1">
+  <div class="step-header" onclick="toggle('s1')">
+    <div class="step-num">1</div>
+    <div class="step-title">NORMALIZE INPUTS — Scale everything to 0→1</div>
+    <div class="step-toggle">▼</div>
+  </div>
+  <div class="step-body">
+    <p class="note">We can't feed raw numbers (Size=1500, Bedrooms=3, Age=10) directly — different scales confuse the network. We normalise to 0–1 first.</p>
+    <div class="section-label">Formula</div>
+    <div class="formula cyan"><span class="line eq">x_norm = (x − x_min) / (x_max − x_min)</span><span class="line dim">Stretches each feature to fit between 0 and 1 using its min/max from the dataset</span></div>
+    <div class="section-label">Dataset Range</div>
+    <table class="calc-table">
+      <tr><th>Feature</th><th>Min</th><th>Max</th><th>Range</th></tr>
+      <tr><td>Size (sqft)</td><td>1200</td><td>2500</td><td>1300</td></tr>
+      <tr><td>Bedrooms</td><td>2</td><td>5</td><td>3</td></tr>
+      <tr><td>Age (yrs)</td><td>3</td><td>20</td><td>17</td></tr>
+      <tr><td>Price ($K)</td><td>180</td><td>450</td><td>270</td></tr>
+    </table>
+    <div class="section-label">Calculation for House H1 (Size=1500, Beds=3, Age=10, Price=$250K)</div>
+    <div class="formula cyan">
+      <span class="line">x₁ (Size)     = (1500 − 1200) / (2500 − 1200) = 300 / 1300 = <span class="result">0.231</span></span>
+      <span class="line">x₂ (Bedrooms) = (3 − 2) / (5 − 2)           = 1 / 3     = <span class="result">0.333</span></span>
+      <span class="line">x₃ (Age)      = (10 − 3) / (20 − 3)         = 7 / 17    = <span class="result">0.412</span></span>
+      <span class="line dim">───────────────────────────────────────────────────────</span>
+      <span class="line">y  (Price)    = (250 − 180) / (450 − 180)   = 70 / 270  = <span class="result">0.259</span>  ← target</span>
+    </div>
+    <div style="margin-top:12px;"><span class="result-badge rb-cyan">x₁ = 0.231</span><span class="result-badge rb-cyan">x₂ = 0.333</span><span class="result-badge rb-cyan">x₃ = 0.412</span><span class="result-badge rb-green">target y = 0.259</span></div>
+    <div class="insight"><strong>Why normalize?</strong> Size=1500 vs Bedrooms=3 — without normalization the network treats size as 500× more important just because of its bigger number.</div>
+  </div>
+</div>
+
+<!-- STEP 2: INITIAL WEIGHTS -->
+<div class="step s2" id="s2">
+  <div class="step-header" onclick="toggle('s2')">
+    <div class="step-num">2</div>
+    <div class="step-title">INITIAL WEIGHTS — Random starting values</div>
+    <div class="step-toggle">▼</div>
+  </div>
+  <div class="step-body">
+    <p class="note">The model starts knowing nothing. All weights are small random numbers. Training adjusts them over many iterations.</p>
+    <div class="section-label">Input → Hidden Layer (8 parameters)</div>
+    <table class="calc-table">
+      <tr><th>Weight</th><th>Value</th><th>Connection</th><th>Meaning</th></tr>
+      <tr><td class="hl-violet">w₁₁</td><td class="hl-cyan">0.5</td><td>Size → h₁</td><td>How much size influences h₁</td></tr>
+      <tr><td class="hl-violet">w₂₁</td><td class="hl-cyan">0.3</td><td>Bedrooms → h₁</td><td>Bedrooms influence on h₁</td></tr>
+      <tr><td class="hl-violet">w₃₁</td><td class="hl-red">−0.4</td><td>Age → h₁</td><td>Age reduces price — negative weight</td></tr>
+      <tr><td class="hl-violet">b₁</td><td class="hl-cyan">0.1</td><td>Bias → h₁</td><td>Baseline activation for h₁</td></tr>
+      <tr><td class="hl-violet">w₁₂</td><td class="hl-cyan">0.4</td><td>Size → h₂</td><td>How much size influences h₂</td></tr>
+      <tr><td class="hl-violet">w₂₂</td><td class="hl-cyan">0.6</td><td>Bedrooms → h₂</td><td>Bedrooms affect h₂ more strongly</td></tr>
+      <tr><td class="hl-violet">w₃₂</td><td class="hl-red">−0.2</td><td>Age → h₂</td><td>Age also reduces h₂, but less</td></tr>
+      <tr><td class="hl-violet">b₂</td><td class="hl-cyan">0.05</td><td>Bias → h₂</td><td>Baseline activation for h₂</td></tr>
+    </table>
+    <div class="section-label">Hidden → Output Layer (3 parameters)</div>
+    <table class="calc-table">
+      <tr><th>Weight</th><th>Value</th><th>Connection</th></tr>
+      <tr><td class="hl-green">v₁</td><td class="hl-green">0.7</td><td>h₁ → Output</td></tr>
+      <tr><td class="hl-green">v₂</td><td class="hl-green">0.5</td><td>h₂ → Output</td></tr>
+      <tr><td class="hl-green">b_out</td><td class="hl-green">0.0</td><td>Bias → Output</td></tr>
+    </table>
+    <div class="insight"><strong>Total = 11 parameters.</strong> GPT-3 has 175 billion — but they work exactly the same way.</div>
+  </div>
+</div>
+
+<!-- STEP 3: FORWARD PASS -->
+<div class="step s3" id="s3">
+  <div class="step-header" onclick="toggle('s3')">
+    <div class="step-num">3</div>
+    <div class="step-title">FORWARD PASS — Data flows through the network</div>
+    <div class="step-toggle">▼</div>
+  </div>
+  <div class="step-body">
+    <p class="note">Input values flow left-to-right. At each neuron: multiply inputs × weights, sum them, add bias, apply ReLU. This gives us the prediction.</p>
+    <div class="neuron-calc">
+      <h4 style="color:var(--violet)">⬡ HIDDEN NEURON h₁</h4>
+      <div class="section-label">Weighted sum z₁</div>
+      <div class="formula violet"><span class="line eq">z₁ = (x₁×w₁₁) + (x₂×w₂₁) + (x₃×w₃₁) + b₁</span></div>
+      <table class="calc-table">
+        <tr><th>Term</th><th>Input</th><th>×</th><th>Weight</th><th>=</th><th>Value</th></tr>
+        <tr><td>Size</td><td>0.231</td><td>×</td><td>0.5</td><td>=</td><td class="hl-cyan">+0.116</td></tr>
+        <tr><td>Bedrooms</td><td>0.333</td><td>×</td><td>0.3</td><td>=</td><td class="hl-cyan">+0.100</td></tr>
+        <tr><td>Age</td><td>0.412</td><td>×</td><td>−0.4</td><td>=</td><td class="hl-red">−0.165</td></tr>
+        <tr><td>Bias</td><td>1</td><td>×</td><td>0.1</td><td>=</td><td class="hl-cyan">+0.100</td></tr>
+        <tr style="background:rgba(168,85,247,0.05)"><td colspan="5"><strong>z₁ = 0.116+0.100−0.165+0.100</strong></td><td class="hl-violet">= 0.151</td></tr>
+      </table>
+      <div class="formula violet"><span class="line">h₁ = ReLU(0.151) = max(0, 0.151) = <span class="result">0.151</span> ✓</span></div>
+      <span class="result-badge rb-violet">h₁ = 0.151</span>
+    </div>
+    <div class="neuron-calc">
+      <h4 style="color:var(--violet)">⬡ HIDDEN NEURON h₂</h4>
+      <table class="calc-table">
+        <tr><th>Term</th><th>Input</th><th>×</th><th>Weight</th><th>=</th><th>Value</th></tr>
+        <tr><td>Size</td><td>0.231</td><td>×</td><td>0.4</td><td>=</td><td class="hl-cyan">+0.092</td></tr>
+        <tr><td>Bedrooms</td><td>0.333</td><td>×</td><td>0.6</td><td>=</td><td class="hl-cyan">+0.200</td></tr>
+        <tr><td>Age</td><td>0.412</td><td>×</td><td>−0.2</td><td>=</td><td class="hl-red">−0.082</td></tr>
+        <tr><td>Bias</td><td>1</td><td>×</td><td>0.05</td><td>=</td><td class="hl-cyan">+0.050</td></tr>
+        <tr style="background:rgba(168,85,247,0.05)"><td colspan="5"><strong>z₂ = 0.092+0.200−0.082+0.050</strong></td><td class="hl-violet">= 0.260</td></tr>
+      </table>
+      <div class="formula violet"><span class="line">h₂ = ReLU(0.260) = <span class="result">0.260</span> ✓</span></div>
+      <span class="result-badge rb-violet">h₂ = 0.260</span>
+    </div>
+    <div class="neuron-calc">
+      <h4 style="color:var(--green)">◎ OUTPUT NEURON</h4>
+      <div class="formula green">
+        <span class="line eq">ŷ = (h₁×v₁) + (h₂×v₂) + b_out</span>
+        <span class="line">  = (0.151×0.7) + (0.260×0.5) + 0.0</span>
+        <span class="line">  = 0.106 + 0.130 = <span class="result">0.236</span></span>
+        <span class="line dim">Scale back: 0.236×270 + 180 = $243.7K</span>
+      </div>
+      <span class="result-badge rb-green">Predicted: $243.7K</span>
+      <span class="result-badge rb-orange">Actual: $250K</span>
+      <span class="result-badge rb-red">Error: $6.3K</span>
+    </div>
+  </div>
+</div>
+
+<!-- STEP 4: LOSS -->
+<div class="step s4" id="s4">
+  <div class="step-header" onclick="toggle('s4')">
+    <div class="step-num">4</div>
+    <div class="step-title">LOSS FUNCTION — How wrong is the model?</div>
+    <div class="step-toggle">▼</div>
+  </div>
+  <div class="step-body">
+    <p class="note">Loss collapses all errors into one number. Lower = better. We need it to know which direction to adjust weights.</p>
+    <div class="formula orange"><span class="line eq">MSE = (1/n) × Σ (actual − predicted)²</span><span class="line dim">Squaring: makes all errors positive. Punishes big errors much more than small ones.</span></div>
+    <table class="calc-table">
+      <tr><th>House</th><th>Actual ($K)</th><th>Predicted ($K)</th><th>Error</th><th>Error²</th></tr>
+      <tr><td>H1</td><td>250</td><td class="hl-cyan">243.7</td><td>6.3</td><td class="hl-orange">39.7</td></tr>
+      <tr><td>H2</td><td>350</td><td class="hl-cyan">318.0</td><td>32.0</td><td class="hl-orange">1024.0</td></tr>
+      <tr><td>H3</td><td>180</td><td class="hl-cyan">201.0</td><td>−21.0</td><td class="hl-orange">441.0</td></tr>
+      <tr><td>H4</td><td>300</td><td class="hl-cyan">278.0</td><td>22.0</td><td class="hl-orange">484.0</td></tr>
+      <tr><td>H5</td><td>450</td><td class="hl-cyan">415.0</td><td>35.0</td><td class="hl-orange">1225.0</td></tr>
+    </table>
+    <div class="formula orange"><span class="line">MSE = (39.7+1024.0+441.0+484.0+1225.0) / 5 = 3213.7 / 5 = <span class="result">642.7</span></span></div>
+    <div class="section-label">Loss Curve Over Training</div>
+    <div class="loss-row"><div class="loss-epoch">Epoch 0</div><div class="loss-bar-bg"><div class="loss-bar" style="width:100%;background:linear-gradient(90deg,#ff4466,#ff6b35);color:#fff">642.7</div></div><div class="loss-val hl-red">642.7</div></div>
+    <div class="loss-row"><div class="loss-epoch">Epoch 10</div><div class="loss-bar-bg"><div class="loss-bar" style="width:49.8%;background:linear-gradient(90deg,#ff6b35,#ffd700)">320.0</div></div><div class="loss-val hl-orange">320.0</div></div>
+    <div class="loss-row"><div class="loss-epoch">Epoch 30</div><div class="loss-bar-bg"><div class="loss-bar" style="width:14%;background:linear-gradient(90deg,#ffd700,#a855f7)">90.0</div></div><div class="loss-val hl-yellow">90.0</div></div>
+    <div class="loss-row"><div class="loss-epoch">Epoch 50</div><div class="loss-bar-bg"><div class="loss-bar" style="width:4.4%;background:linear-gradient(90deg,#a855f7,#00d4ff)">28.0</div></div><div class="loss-val hl-violet">28.0</div></div>
+    <div class="loss-row"><div class="loss-epoch">Epoch 100</div><div class="loss-bar-bg"><div class="loss-bar" style="width:0.4%;background:#00ff88;min-width:24px;">2.1</div></div><div class="loss-val hl-green">2.1 ✓</div></div>
+  </div>
+</div>
+
+<!-- STEP 5: BACKPROPAGATION -->
+<div class="step s5" id="s5">
+  <div class="step-header" onclick="toggle('s5')">
+    <div class="step-num">5</div>
+    <div class="step-title">BACKPROPAGATION — Which weights caused the error?</div>
+    <div class="step-toggle">▼</div>
+  </div>
+  <div class="step-body">
+    <p class="note">We have the error. Now: which weights caused it, and by how much? Backprop uses the chain rule to calculate a gradient for every weight.</p>
+    <div class="formula yellow"><span class="line eq">∂Loss/∂w = how much does loss change when I nudge weight w?</span><span class="line dim">Chain rule: multiply slopes at each link in the chain from output back to the weight.</span></div>
+    <div class="neuron-calc">
+      <h4 style="color:var(--yellow)">▶ Gradient for v₁ (h₁ → Output) — shortest chain</h4>
+      <div class="formula yellow"><span class="line eq">∂Loss/∂v₁ = (∂Loss/∂ŷ) × (∂ŷ/∂v₁)</span></div>
+      <div class="chain">
+        <div class="chain-part" style="border-color:var(--red);color:var(--red)"><div style="font-size:9px;color:var(--muted)">Term 1</div>∂Loss/∂ŷ<div style="font-size:10px;margin-top:3px;font-weight:700">−0.046</div></div>
+        <div class="chain-x">×</div>
+        <div class="chain-part" style="border-color:var(--yellow);color:var(--yellow)"><div style="font-size:9px;color:var(--muted)">Term 2</div>∂ŷ/∂v₁ = h₁<div style="font-size:10px;margin-top:3px;font-weight:700">0.151</div></div>
+        <div class="chain-x">=</div>
+        <div class="chain-part" style="border-color:var(--green);color:var(--green)"><div style="font-size:9px;color:var(--muted)">Gradient</div>∂Loss/∂v₁<div style="font-size:10px;margin-top:3px;font-weight:700">−0.007</div></div>
+      </div>
+      <div class="formula green"><span class="line dim">Term 1: −2×(y−ŷ) = −2×(0.259−0.236) = −0.046</span><span class="line dim">Term 2: ŷ = h₁×v₁+... → derivative w.r.t. v₁ = h₁ = 0.151</span><span class="line result">∂Loss/∂v₁ = −0.046 × 0.151 = −0.007</span></div>
+    </div>
+    <div class="neuron-calc">
+      <h4 style="color:var(--yellow)">▶ Gradient for w₁₁ (Size → h₁) — longer chain</h4>
+      <div class="formula yellow"><span class="line eq">∂Loss/∂w₁₁ = (∂Loss/∂ŷ) × (∂ŷ/∂h₁) × (∂h₁/∂z₁) × (∂z₁/∂w₁₁)</span></div>
+      <div class="chain">
+        <div class="chain-part" style="border-color:var(--red);color:var(--red)"><div style="font-size:9px;color:var(--muted)">Term 1</div>∂Loss/∂ŷ<div style="font-size:10px;font-weight:700;margin-top:2px">−0.046</div></div>
+        <div class="chain-x">×</div>
+        <div class="chain-part" style="border-color:var(--orange);color:var(--orange)"><div style="font-size:9px;color:var(--muted)">Term 2</div>∂ŷ/∂h₁=v₁<div style="font-size:10px;font-weight:700;margin-top:2px">0.7</div></div>
+        <div class="chain-x">×</div>
+        <div class="chain-part" style="border-color:var(--yellow);color:var(--yellow)"><div style="font-size:9px;color:var(--muted)">Term 3</div>ReLU′(z₁)<div style="font-size:10px;font-weight:700;margin-top:2px">1.0</div></div>
+        <div class="chain-x">×</div>
+        <div class="chain-part" style="border-color:var(--cyan);color:var(--cyan)"><div style="font-size:9px;color:var(--muted)">Term 4</div>∂z₁/∂w₁₁=x₁<div style="font-size:10px;font-weight:700;margin-top:2px">0.231</div></div>
+        <div class="chain-x">=</div>
+        <div class="chain-part" style="border-color:var(--green);color:var(--green)"><div style="font-size:9px;color:var(--muted)">Gradient</div>∂Loss/∂w₁₁<div style="font-size:10px;font-weight:700;margin-top:2px">−0.0074</div></div>
+      </div>
+      <div class="formula green"><span class="line result">−0.046 × 0.7 × 1.0 × 0.231 = −0.0074</span><span class="line dim">ReLU′=1 because z₁=0.151&gt;0 (neuron was active, gradient flows through)</span></div>
+    </div>
+    <div class="insight"><strong>ReLU trick:</strong> If z&lt;0 (neuron dead), ReLU′=0 → gradient stops, weight gets no update. If z&gt;0, ReLU′=1 → gradient flows freely.</div>
+  </div>
+</div>
+
+<!-- STEP 6: WEIGHT UPDATE -->
+<div class="step s6" id="s6">
+  <div class="step-header" onclick="toggle('s6')">
+    <div class="step-num">6</div>
+    <div class="step-title">WEIGHT UPDATE — Gradient Descent</div>
+    <div class="step-toggle">▼</div>
+  </div>
+  <div class="step-body">
+    <p class="note">We have the gradient (direction). The learning rate (α=0.1) controls how big a step we take.</p>
+    <div class="formula red"><span class="line eq">w_new = w_old − α × gradient</span><span class="line dim">Subtract gradient: if gradient is negative (under-predicting) → weight increases → predict more → loss falls.</span></div>
+    <div class="section-label">Update v₁</div>
+    <div class="formula red"><span class="line">v₁_new = 0.7 − (0.1 × −0.007) = 0.7 + 0.0007 = <span class="result">0.7007</span></span></div>
+    <div class="weight-update"><span style="color:var(--muted);font-size:11px">v₁</span><span class="wu-old">0.7000</span><span class="wu-arrow">→</span><span class="wu-new hl-green">0.7007</span><span style="color:var(--muted);font-size:10px">tiny but correct direction</span></div>
+    <div class="section-label">Update w₁₁</div>
+    <div class="formula red"><span class="line">w₁₁_new = 0.5 − (0.1 × −0.0074) = 0.5 + 0.00074 = <span class="result">0.5007</span></span></div>
+    <div class="weight-update"><span style="color:var(--muted);font-size:11px">w₁₁</span><span class="wu-old">0.5000</span><span class="wu-arrow">→</span><span class="wu-new hl-green">0.5007</span><span style="color:var(--muted);font-size:10px">size→h₁ weight nudged up</span></div>
+    <div class="section-label">After Full Training — Learned Weights</div>
+    <table class="calc-table">
+      <tr><th>Weight</th><th>Random Start</th><th>Learned Value</th><th>What the Model Discovered</th></tr>
+      <tr><td>w₁₁ (Size→h₁)</td><td class="hl-muted">0.50</td><td class="hl-green">+0.79</td><td>Larger size → higher price ✓</td></tr>
+      <tr><td>w₂₁ (Beds→h₁)</td><td class="hl-muted">0.30</td><td class="hl-green">+0.58</td><td>More bedrooms → higher price ✓</td></tr>
+      <tr><td>w₃₁ (Age→h₁)</td><td class="hl-muted">−0.40</td><td class="hl-red">−0.71</td><td>Older house → lower price ✓</td></tr>
+    </table>
+    <div class="insight"><strong>Nobody wrote these rules.</strong> The model found them purely from examples — forward pass → loss → backprop → update weights. Repeated thousands of times.<br><br><strong>GPT-3 does this exact loop</strong> across 175 billion weights, trained on the entire internet, predicting next word instead of house price.</div>
+  </div>
+</div>
+
+</div><!-- end .page -->
+
+<script>
+/* ─── PHASE DATA ─── */
+const phases = [
+  {
+    label:'ARCHITECTURE OVERVIEW',
+    color:'#8888aa',
+    desc:'3 input neurons → 2 hidden neurons (ReLU) → 1 output neuron. Every input connects to every hidden neuron. Weights sit on each connection.',
+    infoTitle:'STRUCTURE',
+    infoHTML:'The network has <strong style="color:#00d4ff">3 inputs</strong> (Size, Bedrooms, Age), <strong style="color:#a855f7">2 hidden neurons</strong> with ReLU activation, and <strong style="color:#00ff88">1 output</strong> (predicted price). Total: <strong>11 parameters</strong>.',
+    vals:{},
+  },
+  {
+    label:'① WEIGHTS INITIALISED',
+    color:'#a855f7',
+    desc:'Random weights assigned to every connection. The network knows nothing yet — these are just starting points.',
+    infoTitle:'INITIAL WEIGHTS',
+    infoHTML:`<div class="vals">
+      <span class="result-badge rb-violet">w₁₁=0.5</span><span class="result-badge rb-violet">w₂₁=0.3</span><span class="result-badge rb-red">w₃₁=−0.4</span><span class="result-badge rb-violet">b₁=0.1</span>
+      <span class="result-badge rb-violet">w₁₂=0.4</span><span class="result-badge rb-violet">w₂₂=0.6</span><span class="result-badge rb-red">w₃₂=−0.2</span><span class="result-badge rb-violet">b₂=0.05</span>
+      <span class="result-badge rb-green">v₁=0.7</span><span class="result-badge rb-green">v₂=0.5</span><span class="result-badge rb-green">b_out=0.0</span>
+    </div>`,
+    vals:{wlabels:true},
+  },
+  {
+    label:'② FORWARD PASS',
+    color:'#00d4ff',
+    desc:'Inputs flow left→right. Each neuron computes weighted sum + bias, then applies ReLU. Output gives the predicted price.',
+    infoTitle:'FORWARD PASS RESULTS',
+    infoHTML:`<div class="vals">
+      <span class="result-badge rb-cyan">x₁=0.231</span><span class="result-badge rb-cyan">x₂=0.333</span><span class="result-badge rb-cyan">x₃=0.412</span>
+      <span class="result-badge rb-violet">z₁=0.151 → h₁=0.151</span><span class="result-badge rb-violet">z₂=0.260 → h₂=0.260</span>
+      <span class="result-badge rb-green">ŷ=0.236 → <strong>$243.7K</strong></span>
+    </div>`,
+    vals:{h1:'z₁=0.151', h2:'z₂=0.260', out:'$243.7K', wlabels:true},
+  },
+  {
+    label:'③ LOSS CALCULATED',
+    color:'#ff6b35',
+    desc:'Compare prediction ($243.7K) vs actual ($250K). Error = $6.3K. MSE across all 5 houses = 642.7. This is what we need to minimize.',
+    infoTitle:'LOSS',
+    infoHTML:`<span class="result-badge rb-green">Predicted: $243.7K</span><span class="result-badge rb-orange">Actual: $250K</span><span class="result-badge rb-red">Error: $6.3K</span><br><br>MSE (all 5 houses) = <strong style="color:#ff4466;font-size:14px">642.7</strong> — need to drive this to near 0.`,
+    vals:{h1:'h₁=0.151', h2:'h₂=0.260', out:'$243.7K', wlabels:true, errorBadge:true},
+  },
+  {
+    label:'④ BACKPROPAGATION',
+    color:'#ff4466',
+    desc:'Gradients flow RIGHT→LEFT. Each weight learns how much it contributed to the error. Chain rule multiplies slopes along the path.',
+    infoTitle:'GRADIENTS',
+    infoHTML:`<div class="vals">
+      <span class="result-badge rb-red">∂Loss/∂ŷ = −0.046</span>
+      <span class="result-badge rb-red">∂Loss/∂v₁ = −0.007</span>
+      <span class="result-badge rb-red">∂Loss/∂v₂ = −0.012</span>
+      <span class="result-badge rb-red">∂Loss/∂w₁₁ = −0.0074</span>
+    </div><br>Negative gradient → weight should <strong style="color:#00ff88">increase</strong> (we're under-predicting).`,
+    vals:{h1:'h₁=0.151', h2:'h₂=0.260', out:'$243.7K', wlabels:true, errorBadge:true, backprop:true},
+  },
+  {
+    label:'⑤ WEIGHTS UPDATED',
+    color:'#00ff88',
+    desc:'Each weight nudged by −α × gradient (α=0.1). Tiny steps, but after thousands of iterations all 11 weights converge to the right values.',
+    infoTitle:'WEIGHT UPDATES (α=0.1)',
+    infoHTML:`<div class="vals">
+      <span class="result-badge rb-green">v₁: 0.700 → 0.7007</span>
+      <span class="result-badge rb-green">v₂: 0.500 → 0.5013</span>
+      <span class="result-badge rb-green">w₁₁: 0.500 → 0.5007</span>
+      <span class="result-badge rb-green">w₁₂: 0.400 → 0.4003</span>
+    </div><br>After 100 epochs: loss drops from <strong style="color:#ff4466">642.7</strong> → <strong style="color:#00ff88">2.1</strong>`,
+    vals:{h1:'h₁→0.5007', h2:'h₂→0.4003', out:'$243.7K', wlabels:true, updateBadge:true},
+  },
+];
+
+let currentPhase = 0;
+
+function setPhase(p) {
+  currentPhase = p;
+
+  // Update buttons
+  document.querySelectorAll('.pbtn').forEach((b,i) => {
+    b.classList.toggle('active', i===p);
+  });
+
+  const ph = phases[p];
+
+  // Update label/desc
+  document.getElementById('phaseLabel').style.color = ph.color;
+  document.getElementById('phaseLabel').textContent = ph.label;
+  document.getElementById('phaseDesc').textContent = ph.desc;
+
+  // Update info panel
+  const info = document.getElementById('archInfo');
+  info.querySelector('.info-title').style.color = ph.color;
+  info.querySelector('.info-title').textContent = ph.infoTitle;
+  // replace content after title
+  const existingDiv = info.querySelector('.info-content');
+  if(existingDiv) existingDiv.remove();
+  const d = document.createElement('div');
+  d.className = 'info-content';
+  d.innerHTML = ph.infoHTML;
+  info.appendChild(d);
+
+  // Update SVG elements
+  const v = ph.vals;
+
+  // weight labels
+  document.getElementById('wlabels').setAttribute('opacity', v.wlabels ? '1' : '0');
+
+  // neuron values
+  setText('val-h1', v.h1 || '');
+  setText('val-h2', v.h2 || '');
+  setText('val-out', v.out || '$???');
+
+  // Input values: show normalized in phase 2+
+  if(p >= 2) {
+    setText('val-size','x₁ = 0.231');
+    setText('val-beds','x₂ = 0.333');
+    setText('val-age', 'x₃ = 0.412');
+  } else {
+    setText('val-size','x₁ = 1500');
+    setText('val-beds','x₂ = 3');
+    setText('val-age', 'x₃ = 10 yrs');
+  }
+
+  // error badge
+  document.getElementById('error-badge').setAttribute('opacity', v.errorBadge ? '1' : '0');
+
+  // backprop arrows
+  document.getElementById('backprop-arrows').setAttribute('opacity', v.backprop ? '1' : '0');
+
+  // update badge
+  document.getElementById('update-badge').setAttribute('opacity', v.updateBadge ? '1' : '0');
+
+  // Line colors for forward pass
+  const lineIds = ['l-s-h1','l-s-h2','l-b-h1','l-b-h2','l-a-h1','l-a-h2','l-h1-o','l-h2-o'];
+  lineIds.forEach(id => {
+    const el = document.getElementById(id);
+    if(!el) return;
+    if(p === 2) {
+      // brighten forward pass lines
+      el.setAttribute('stroke-opacity','0.85');
+      el.setAttribute('stroke-width','2.2');
+    } else if(p === 4) {
+      // dim forward, backprop arrows take over
+      if(id.startsWith('l-')) { el.setAttribute('stroke-opacity','0.2'); el.setAttribute('stroke-width','1'); }
+    } else {
+      const isHidden = id.includes('-h');
+      el.setAttribute('stroke-opacity', isHidden ? '0.4' : '0.5');
+      el.setAttribute('stroke-width','1.5');
+    }
+  });
+
+  // Node glow intensity
+  colorNode('node-h1', p >= 2 ? '#a855f7' : '#a855f7', p >= 2 ? 2.5 : 1.8);
+  colorNode('node-h2', p >= 2 ? '#a855f7' : '#a855f7', p >= 2 ? 2.5 : 1.8);
+  colorNode('node-out', p >= 3 ? (p===3 ? '#ff6b35' : '#00ff88') : '#00ff88', 2);
+}
+
+function setText(id, val) {
+  const el = document.getElementById(id);
+  if(el) el.textContent = val;
+}
+function colorNode(id, color, w) {
+  const el = document.getElementById(id);
+  if(!el) return;
+  const circle = el.querySelector('circle') || el.querySelector('rect');
+  if(circle) circle.setAttribute('stroke-width', w);
+}
+
+/* ─── ACCORDION ─── */
+function toggle(id) {
+  document.getElementById(id).classList.toggle('open');
+}
+function toggleAll() {
+  const steps = document.querySelectorAll('.step');
+  const allOpen = [...steps].every(s => s.classList.contains('open'));
+  steps.forEach(s => { if(allOpen) s.classList.remove('open'); else s.classList.add('open'); });
+  document.querySelector('.expand-all').textContent = allOpen ? '▶ EXPAND ALL CALCULATION STEPS' : '▲ COLLAPSE ALL STEPS';
+}
+
+// Init
+setPhase(0);
+document.getElementById('s1').classList.add('open');
+</script>
+</body>
+</html>
